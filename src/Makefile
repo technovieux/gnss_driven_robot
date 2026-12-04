@@ -28,3 +28,11 @@ $(TARGET): $(SOURCES) $(HEADERS)
 
 clean:
 	$(RM) $(TARGET)
+
+compiletest:
+	$(TARGET)
+
+	@echo "Compilation et execution du programme terminées avec succès."
+	@echo "Suppression du binaire..."
+
+	$(RM) $(TARGET)
