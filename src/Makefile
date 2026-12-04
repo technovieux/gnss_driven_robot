@@ -30,9 +30,9 @@ clean:
 	$(RM) $(TARGET)
 
 compiletest:
-	$(TARGET)
+	all
 
 	@echo "Compilation et execution du programme terminées avec succès."
 	@echo "Suppression du binaire..."
 
-	$(RM) $(TARGET)
+	clean
