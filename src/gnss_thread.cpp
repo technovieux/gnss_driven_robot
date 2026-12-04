@@ -118,7 +118,7 @@ void gnss_io_thread() {     // Configure le recepteur puis lit ses trames serie 
     const char *cmd_sat4 = "rtcm1124 com2\r\n";     // Prepare l'activation du message de correction RTCM 1124.
     const char *cmd_sat5 = "rtcm1082 com2\r\n";     // Prepare l'activation du message de correction RTCM 1082.
     const char *cmd_sat6 = "rtcm1094 com2\r\n";     // Prepare l'activation du message de correction RTCM 1094.
-    const char *cmd_saveconfig = "saveconfig\r\n";  // Prepare la commande facultative de sauvegarde de la configuration.
+    //const char *cmd_saveconfig = "saveconfig\r\n";  // Prepare la commande facultative de sauvegarde de la configuration.
 
 
     if (write(serial_fd, cmd_unlog, strlen(cmd_unlog)) < 0)             // Envoie la commande qui desactive les sorties precedentes.
