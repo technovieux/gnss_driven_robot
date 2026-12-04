@@ -34,7 +34,7 @@
 #include <sstream>
 #include <regex>
 
-/*namespace log*/
+namespace log
 {
     /**
         Writes a message to stdout.

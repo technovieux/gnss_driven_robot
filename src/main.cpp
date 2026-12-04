@@ -83,7 +83,7 @@ int init_serial(const char *portname) {                         // Ouvre et conf
     return fd; // Retourne le descripteur serie configure.
 }
 
-static int callback_websocket(struct lws *wsi, enum lws_callback_reasons reason, void *in, size_t len) { // Traite les evenements du client WebSocket.
+static int callback_websocket(struct lws *wsi, enum lws_callback_reasons reason, void *user, void *in, size_t len) { // Traite les evenements du client WebSocket.
     
     switch (reason) {                                                                           // Selectionne le traitement selon le type de rappel libwebsockets.
         

@@ -86,7 +86,7 @@ void motor_control_thread() {                               // Pilote les moteur
                 continue; // Recommence sans calculer de direction.
             }
 
-            //double distance = sqrt(pow(target.lat - current.lat, 2) + pow(target.lng - current.lng, 2));        // Calcule une distance angulaire intermediaire.
+            double distance = sqrt(pow(target.lat - current.lat, 2) + pow(target.lng - current.lng, 2));        // Calcule une distance angulaire intermediaire.
             double distance_deg = sqrt(pow(target.lat - current.lat, 2) + pow(target.lng - current.lng, 2));    // Calcule l'ecart en degres entre la position et la cible.
             double distance_meters = distance_deg * 111320.0;                                                   // Convertit approximativement l'ecart en metres.
 

@@ -129,7 +129,7 @@ void I2CDevice::writeByteData (int deviceRegister, int data)
     }
 }
 
-int I2CDevice::readByteData (/*int deviceRegister*/)
+int I2CDevice::readByteData (int deviceRegister)
 {
     char buffer { 0 };
 
