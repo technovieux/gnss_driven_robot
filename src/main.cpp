@@ -50,6 +50,7 @@ std::string manual_direction = "STOP";  // Initialise le mode manuel a l'arret.
 void signal_handler(int sig) {          // Effectue l'arret demande par un signal du systeme.
     (void)sig;                          // Le gestionnaire ne fait que signaler l'arret, sans appeler de fonction non sure en signal.
     shutdown_requested = 1;             // Laisse le thread principal effectuer le nettoyage normal.
+    std::cerr << "[SHUTDOWN] Arret demandé." << std::endl;      // Affiche un message de diagnostic pour confirmer la reception du signal d'arret.
 }
 
 int init_serial(const char *portname) {                         // Ouvre et configure le port serie utilise par le recepteur.
@@ -205,6 +206,7 @@ int main() { // Programme principal
         if (lws_service(context, 5) < 0) {                                          // Traite les evenements et detecte une erreur de service.
             std::cerr << "[WS] Erreur pendant le traitement des evenements" << std::endl;
             shutdown_requested = 1;                                                // Arrete aussi les threads du robot en cas d'erreur WebSocket.
+                std::cerr << "[SHUTDOWN] Erreur WebSocket - Arret." << std::endl;      // Affiche un message de diagnostic pour le signal d'arret.
             break;
         }
         bool pending = false;                                                       // Initialise l'indicateur de message en attente.
