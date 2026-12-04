@@ -19,7 +19,7 @@ CPPFLAGS += $(shell $(PKG_CONFIG) --cflags libwebsockets)
 CXXFLAGS ?= -std=c++11 -O2 -Wall -Wextra
 LDLIBS += $(shell $(PKG_CONFIG) --libs libwebsockets)
 
-.PHONY: all clean
+.PHONY: all clean compiletest
 
 all: $(TARGET)
 
@@ -30,9 +30,8 @@ clean:
 	$(RM) $(TARGET)
 
 compiletest:
-	all
-
-	@echo "Compilation et execution du programme terminées avec succès."
-	@echo "Suppression du binaire..."
-
-	clean
+	@$(MAKE) --no-print-directory -B TARGET=$(TARGET).compiletest all; \
+	status=$$?; \
+	$(RM) $(TARGET).compiletest; \
+	if [ $$status -eq 0 ]; then echo "Compilation réussie; binaire temporaire supprimé."; fi; \
+	exit $$status
