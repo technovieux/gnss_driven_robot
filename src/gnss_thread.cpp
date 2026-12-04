@@ -187,7 +187,7 @@ void gnss_io_thread() {     // Configure le recepteur puis lit ses trames serie 
     std::cerr << "[UART] Commandes UM982 envoyees; attente des trames GGA..." << std::endl; // Signale que le recepteur est configure et que la lecture commence.
 
 
-    while (true) { // Lit le flux serie jusqu'a l'arret du processus.
+    while (!shutdown_requested) { // Lit le flux serie jusqu'a la demande d'arret.
         char c;                                         // Recoit le prochain caractere disponible sur le port serie.
         if (read(serial_fd, &c, 1) > 0) {               // Lit un caractere lorsque le recepteur en a transmis un.
             if (c != '\r' && c != '\n' && idx < 510) {  // Accumule les caracteres sauf les fins de ligne et les depassements.

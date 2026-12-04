@@ -1,6 +1,7 @@
 #pragma once        // Evite les inclusions multiples de ce fichier d'etat partage.
 
 #include <mutex>    // Fournit les verrous qui protegent les donnees partagees.
+#include <signal.h> // Fournit le type sig_atomic_t utilise pour demander l'arret.
 #include <string>   // Fournit le type texte utilise par l'etat du robot.
 #include <vector>   // Fournit le conteneur de points de passage.
 
@@ -18,6 +19,7 @@ extern std::mutex ws_message_mutex;     // Declare le verrou de la file de messa
 extern std::string ws_pending_message;  // Declare le prochain message en attente d'envoi.
 extern int serial_fd;                   // Declare le descripteur du port serie GNSS.
 extern int ntrip_sock;                  // Declare le socket de corrections NTRIP, invalide s'il vaut -1.
+extern volatile sig_atomic_t shutdown_requested; // Indique aux threads qu'ils doivent terminer.
 extern Point current_position;          // Declare la derniere position GNSS connue.
 extern double current_heading;          // Declare le cap calcule a partir des positions GNSS.
 extern int current_gnss_mode;           // Declare le mode de qualite de la derniere position GNSS.

@@ -82,7 +82,7 @@ void system_stats_thread() {                // Echantillonne le CPU et la memoir
     uint64_t previous_idle = 0;             // Conserve le temps CPU inactif precedent.
     bool has_previous_sample = false;       // Distingue le premier echantillon des suivants.
 
-    while (true) {                          // Repete la collecte tant que le programme fonctionne.
+    while (!shutdown_requested) {           // Repete la collecte jusqu'a la demande d'arret.
         sleep(1);                           // Attend une seconde entre deux mesures.
 
         uint64_t total = 0;                                                 // Recoit le total courant des temps CPU.

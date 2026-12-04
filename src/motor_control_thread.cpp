@@ -29,7 +29,7 @@ void motor_control_thread() {                               // Pilote les moteur
         return;     // Arrete le thread si la configuration materielle est incomplete.
     }
 
-    while (true) {                                              // Recalcule les commandes a envoyer aux moteurs.
+    while (!shutdown_requested) {                               // Recalcule les commandes jusqu'a la demande d'arret.
         route_mutex.lock();                                     // Verrouille les donnees de route partagees avec les autres threads.
         std::string mode_manuel = manual_direction;             // Copie la commande manuelle courante sous protection du verrou.
 
@@ -136,4 +136,9 @@ void motor_control_thread() {                               // Pilote les moteur
         }
         usleep(50000);                                      // Attend 50 ms avant le prochain cycle de controle.
     }
+
+    motor_left_F->run(AdafruitDCMotor::kRelease);   // Arrete le moteur avant gauche avant de liberer le materiel.
+    motor_left_B->run(AdafruitDCMotor::kRelease);   // Arrete le moteur gauche arriere avant de liberer le materiel.
+    motor_right_F->run(AdafruitDCMotor::kRelease);  // Arrete le moteur droit avant avant de liberer le materiel.
+    motor_right_B->run(AdafruitDCMotor::kRelease);  // Arrete le moteur droit arriere avant de liberer le materiel.
 }

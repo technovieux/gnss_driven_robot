@@ -39,6 +39,7 @@ std::mutex ws_message_mutex;            // Definit le verrou de la file des mess
 std::string ws_pending_message;         // Definit le message WebSocket en attente d'envoi.
 int serial_fd = -1;                     // Initialise le descripteur serie a l'etat invalide.
 int ntrip_sock = -1;                    // Initialise le socket NTRIP a l'etat invalide.
+volatile sig_atomic_t shutdown_requested = 0; // Partage la demande d'arret avec le gestionnaire de signal et les threads.
 
 Point current_position = {0.0, 0.0};    // Initialise la derniere position GNSS a l'origine.
 double current_heading = 0.0;           // Initialise le cap du robot en degres.
@@ -47,16 +48,8 @@ int current_gnss_mode = 0;              // Initialise le mode GNSS avant toute m
 std::string manual_direction = "STOP";  // Initialise le mode manuel a l'arret.
 
 void signal_handler(int sig) {          // Effectue l'arret demande par un signal du systeme.
-    std::cerr << "\n[SYSTEM] Arrêt du robot demandé (Signal " << sig << ")..." << std::endl;    // Signale la reception du signal.
-    
-    if (serial_fd != -1) {              // Verifie qu'un port serie a bien ete ouvert.
-        close(serial_fd);               // Ferme le descripteur du port serie.
-        std::cerr << "[UART] Port série fermé proprement." << std::endl;    // Confirme la fermeture du port.
-    }
-    
-    system("pkill -f 'http.server 8080'");  // Arrete le serveur HTTP Python lance pour l'interface.
-    
-    exit(0);
+    (void)sig;                          // Le gestionnaire ne fait que signaler l'arret, sans appeler de fonction non sure en signal.
+    shutdown_requested = 1;             // Laisse le thread principal effectuer le nettoyage normal.
 }
 
 int init_serial(const char *portname) {                         // Ouvre et configure le port serie utilise par le recepteur.
@@ -175,7 +168,8 @@ static struct lws_protocols protocols[] = {                             // Decla
 
 int main() { // Programme principal
 
-    signal(SIGINT, signal_handler); // Associe Ctrl+C au gestionnaire d'arret du robot.
+    signal(SIGINT, signal_handler);  // Demande un arret coordonne lors de Ctrl+C.
+    signal(SIGTERM, signal_handler); // Demande un arret coordonne lors de SIGTERM.
 
     serial_fd = init_serial(SERIAL_PORT);                           // Ouvre et configure le port serie du recepteur GNSS.
     if (serial_fd == -1) {                                          // Verifie si le port serie a pu etre initialise.
@@ -183,11 +177,6 @@ int main() { // Programme principal
         return EXIT_FAILURE;                                        // Quitte avec un code d'erreur si le GNSS est inaccessible.
     }
 
-    std::thread t_gnss(gnss_io_thread);             // Demarre le thread de lecture et de traitement GNSS.
-    std::thread t_motor(motor_control_thread);      // Demarre le thread de commande des moteurs.
-    std::thread t_stats(system_stats_thread);       // Demarre le thread de collecte des statistiques.
-    std::thread t_web(web_server_thread);           // Demarre le thread qui lance le serveur HTTP.
-    
     struct lws_context_creation_info ws_info;       // Declare les options de creation du serveur WebSocket.
     memset(&ws_info, 0, sizeof(ws_info));           // Initialise toutes les options avec des valeurs nulles.
     ws_info.port = WS_PORT;                         // Configure le port TCP d'ecoute du serveur.
@@ -200,13 +189,24 @@ int main() { // Programme principal
     if (context == nullptr) {                                       // Verifie si le contexte a ete cree correctement.
 
         std::cerr << "[WS] Impossible de creer le serveur WebSocket sur le port " << WS_PORT << std::endl; // Signale l'echec de creation du serveur.
+        close(serial_fd);                                           // Ferme le port serie qui a ete ouvert avant l'echec.
+        serial_fd = -1;                                             // Evite de reutiliser le descripteur ferme.
         return EXIT_FAILURE;    // Quitte avec un code d'erreur si WebSocket ne peut pas demarrer.
     }
 
+    std::thread t_gnss(gnss_io_thread);             // Demarre le thread de lecture et de traitement GNSS.
+    std::thread t_motor(motor_control_thread);      // Demarre le thread de commande des moteurs.
+    std::thread t_stats(system_stats_thread);       // Demarre le thread de collecte des statistiques.
+    std::thread t_web(web_server_thread);           // Demarre le thread qui lance le serveur HTTP.
+
     std::cout << "[SYSTEM] Serveur WebSocket en ecoute sur le port " << WS_PORT << std::endl; // Confirme le demarrage du serveur WebSocket.
     
-    while (true) {                                                                  // Maintient le serveur WebSocket actif et traite ses evenements.
-        lws_service(context, 5);                                                    // Traite les evenements reseau pendant au plus 5 ms.
+    while (!shutdown_requested) {                                                   // Maintient le serveur actif jusqu'a une demande d'arret.
+        if (lws_service(context, 5) < 0) {                                          // Traite les evenements et detecte une erreur de service.
+            std::cerr << "[WS] Erreur pendant le traitement des evenements" << std::endl;
+            shutdown_requested = 1;                                                // Arrete aussi les threads du robot en cas d'erreur WebSocket.
+            break;
+        }
         bool pending = false;                                                       // Initialise l'indicateur de message en attente.
         {
             std::lock_guard<std::mutex> lock(ws_message_mutex);                     // Verrouille la file pendant sa lecture.
@@ -215,10 +215,6 @@ int main() { // Programme principal
         if (pending && web_client != nullptr) lws_callback_on_writable(web_client); // Planifie l'envoi si un message attend et qu'un client est connecte.
     }
     
-    lws_context_destroy(context);           // Detruit le contexte WebSocket apres la boucle de service.
-
-    system("pkill -f 'http.server 8080'");  // Arrete le serveur HTTP Python lors de la fermeture.
-
     if (t_web.joinable()) {                 // Verifie que le thread web peut etre rejoint.
         t_web.join();                       // Attend la fin du thread web.
     }
@@ -226,6 +222,17 @@ int main() { // Programme principal
     t_gnss.join();                          // Attend la fin du thread GNSS.
     t_motor.join();                         // Attend la fin du thread de commande des moteurs.
     t_stats.join();                         // Attend la fin du thread de statistiques.
+
+    lws_context_destroy(context);           // Detruit le contexte apres que les threads ont cesse de l'utiliser.
+
+    if (serial_fd != -1) {                  // Ferme le port serie apres la fin du thread GNSS.
+        close(serial_fd);
+        serial_fd = -1;
+    }
+    if (ntrip_sock != -1) {                 // Ferme le socket NTRIP apres la fin de son utilisation.
+        close(ntrip_sock);
+        ntrip_sock = -1;
+    }
     
     return 0;                               // Termine le programme.
 }
