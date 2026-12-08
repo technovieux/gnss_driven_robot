@@ -19,22 +19,30 @@
     const emptyCpRows = document.getElementById('emptyCpRows');
     const mapCanvas = document.getElementById('mapCanvas');
 
-    const leafletMap = L.map(mapCanvas, { zoomControl: false }).setView([position.lat, position.lon], 17);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(leafletMap);
-    L.control.zoom({ position: 'topright' }).addTo(leafletMap);
-
     const routeCoordinates = [[position.lat, position.lon]];
-    const routeLine = L.polyline(routeCoordinates, { color: '#39845a', weight: 3, opacity: .9 }).addTo(leafletMap);
-    const cpLayer = L.layerGroup().addTo(leafletMap);
+    let leafletMap = null;
+    let routeLine = null;
+    let cpLayer = null;
+    let sensorMarker = null;
+    if (typeof L !== 'undefined') {
+        leafletMap = L.map(mapCanvas, { zoomControl: false }).setView([position.lat, position.lon], 17);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(leafletMap);
+        L.control.zoom({ position: 'topright' }).addTo(leafletMap);
+        routeLine = L.polyline(routeCoordinates, { color: '#39845a', weight: 3, opacity: .9 }).addTo(leafletMap);
+        cpLayer = L.layerGroup().addTo(leafletMap);
 
-    const sensorIcon = L.divIcon({
-        className: 'sensor-marker-wrapper',
-        html: '<div class="sensor-marker"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="14" fill="#ffffff" fill-opacity=".92"/><path d="M16 5 23 23l-7-4-7 4L16 5Z" fill="#267349" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/></svg></div>',
-        iconSize: [32, 32], iconAnchor: [16, 16]
-    });
-    const sensorMarker = L.marker([position.lat, position.lon], { icon: sensorIcon, interactive: false }).addTo(leafletMap);
+        const sensorIcon = L.divIcon({
+            className: 'sensor-marker-wrapper',
+            html: '<div class="sensor-marker"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="14" fill="#ffffff" fill-opacity=".92"/><path d="M16 5 23 23l-7-4-7 4L16 5Z" fill="#267349" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/></svg></div>',
+            iconSize: [32, 32], iconAnchor: [16, 16]
+        });
+        sensorMarker = L.marker([position.lat, position.lon], { icon: sensorIcon, interactive: false }).addTo(leafletMap);
+    } else {
+        mapCanvas.textContent = "Carte indisponible (Leaflet non chargé).";
+    }
 
     function updateMap() {
+        if (!leafletMap) return;
         sensorMarker.setLatLng([position.lat, position.lon]);
         routeLine.setLatLngs(routeCoordinates);
     }
@@ -72,7 +80,7 @@
     function renderCheckpoints() {
         console.log("[PROG] Rendu des checkpoints, total :", checkpoints.length);
         cpRows.innerHTML = '';
-        cpLayer.clearLayers();
+        if (cpLayer) cpLayer.clearLayers();
         
         if (emptyCpRows) {
             emptyCpRows.style.display = checkpoints.length > 0 ? 'none' : 'block';
@@ -88,17 +96,19 @@
 
             // Ajout du marqueur sur la carte Leaflet
             const markerColor = cp.reached ? '#888888' : '#27734b';
-            L.circleMarker([cp.lat, cp.lon], { 
-                radius: 7, 
-                color: '#ffffff', 
-                weight: 2, 
-                fillColor: markerColor, 
-                fillOpacity: 1 
-            }).bindPopup(`Checkpoint #${cp.id}<br>Statut: ${badgeText}`).addTo(cpLayer);
+            if (cpLayer) {
+                L.circleMarker([cp.lat, cp.lon], {
+                    radius: 7,
+                    color: '#ffffff',
+                    weight: 2,
+                    fillColor: markerColor,
+                    fillOpacity: 1
+                }).bindPopup(`Checkpoint #${cp.id}<br>Statut: ${badgeText}`).addTo(cpLayer);
+            }
         });
 
         // Tracé de la spline si on a au moins 2 points
-        if (checkpoints.length >= 2) {
+        if (cpLayer && checkpoints.length >= 2) {
             const smoothCoords = getCatmullRomSplinePoints(checkpoints, 25);
             cpSplineLine = L.polyline(smoothCoords, {
                 color: '#d2913b',
@@ -127,7 +137,7 @@
         }
     });
 
-    leafletMap.on('click', (e) => {
+    if (leafletMap) leafletMap.on('click', (e) => {
         console.log("[MAP] Clic détecté sur la carte, progMode =", progMode);
         if (!progMode) return;
         
@@ -205,9 +215,12 @@
     });
 
     function setGnssStatus(online, message) {
-        document.getElementById('gnssStatusText').textContent = message;
-        document.getElementById('gnssStatus').classList.toggle('offline', !online);
-        document.getElementById('gnssDot').style.background = online ? '#388c57' : '#d2913b';
+        const statusText = document.getElementById('gnssStatusText');
+        const status = document.getElementById('gnssStatus');
+        const statusDot = document.getElementById('gnssDot');
+        if (statusText) statusText.textContent = message;
+        if (status) status.classList.toggle('offline', !online);
+        if (statusDot) statusDot.style.background = online ? '#388c57' : '#d2913b';
     }
 
     function handleGnssMessage(message) {
@@ -234,13 +247,15 @@
 
         document.getElementById('mapCoordinate').textContent = `${lat.toFixed(6)}° N · ${lon.toFixed(6)}° E`;
         
-        if (!progMode) {
-            const key = `${lat.toFixed(7)},${lon.toFixed(7)}`;
-            if (key !== lastGnssPointKey) {
-                lastGnssPointKey = key;
+        const key = `${lat.toFixed(7)},${lon.toFixed(7)}`;
+        if (key !== lastGnssPointKey) {
+            lastGnssPointKey = key;
+            addPoint();
+            if (!progMode) {
                 routeCoordinates.push([lat, lon]);
-                addPoint();
             }
+        }
+        if (!progMode) {
             updateMap();
         }
         setGnssStatus(true, `GNSS · Mode ${message.mode}`);
@@ -268,6 +283,8 @@
         button.addEventListener('mouseup', () => manual && gnssSocket.send(JSON.stringify({action:"manual_move", direction:"STOP"})));
     });
 
-    document.getElementById('centerMap').addEventListener('click', () => leafletMap.setView([position.lat, position.lon], 17));
+    document.getElementById('centerMap').addEventListener('click', () => {
+        if (leafletMap) leafletMap.setView([position.lat, position.lon], 17);
+    });
     connectGnssWebSocket();
 })();

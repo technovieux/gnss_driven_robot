@@ -61,11 +61,12 @@ def build_gngga(
 
 def main() -> None:
     port = "/dev/serial0"
-    baudrate = 9600
+    baudrate = 115200
     interval_sec = 1.0  # 1 trame par seconde
 
     with serial.Serial(port=port, baudrate=baudrate, timeout=1.0) as ser:
         print(f"Envoi GNGGA aléatoire sur tout Angers (qualité 4) sur {port}...")
+        print("Pour une boucle locale UART, reliez TX GPIO14 (broche 8) à RX GPIO15 (broche 10).")
         try:
             while True:
                 lat = random.uniform(ANGERS_LAT_MIN, ANGERS_LAT_MAX)
