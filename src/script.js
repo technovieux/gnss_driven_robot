@@ -11,6 +11,8 @@
     let gnssSocket = null;
     let validPositionCount = 0;
     let lastGnssPointKey = "";
+    let lastPointRecordedAt = 0;
+    const pointSampleIntervalMs = 2000;
 
     const csvRows = document.getElementById('csvRows');
     const csvCount = document.getElementById('csvCount');
@@ -266,10 +268,14 @@
         const key = `${lat.toFixed(7)},${lon.toFixed(7)}`;
         if (key !== lastGnssPointKey) {
             lastGnssPointKey = key;
-            addPoint();
             if (!progMode) {
                 routeCoordinates.push([lat, lon]);
             }
+        }
+        const now = Date.now();
+        if (now - lastPointRecordedAt >= pointSampleIntervalMs) {
+            lastPointRecordedAt = now;
+            addPoint();
         }
         setConnectionStatus('GNSS reçu');
         if (!progMode) {
