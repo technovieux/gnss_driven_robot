@@ -1,5 +1,6 @@
 (() => {
     const points = [];
+    let nextPointId = 1;
     const checkpoints = [];
     const origin = { lat: 47.480718234114995, lon: -0.6024181548374733 };
     let position = { ...origin };
@@ -12,6 +13,7 @@
     let lastGnssPointKey = "";
 
     const csvRows = document.getElementById('csvRows');
+    const csvCount = document.getElementById('csvCount');
     const emptyRows = document.getElementById('emptyRows');
     const cpRows = document.getElementById('cpRows');
     const emptyCpRows = document.getElementById('emptyCpRows');
@@ -152,7 +154,7 @@
     });
 
     function addPoint() {
-        const point = { id: points.length + 1, time: new Date(), lat: position.lat, lon: position.lon, altitude };
+        const point = { id: nextPointId++, time: new Date(), lat: position.lat, lon: position.lon, altitude };
         points.unshift(point);
         if (points.length > 100) points.pop();
         const row = document.createElement('tr');
@@ -160,6 +162,7 @@
         csvRows.prepend(row);
         while (csvRows.children.length > 100) csvRows.lastElementChild.remove();
         emptyRows.hidden = true;
+        csvCount.textContent = `${points.length} lignes`;
         document.getElementById('pointCount').textContent = String(points.length).padStart(2, '0');
         
         // Vérification du rayon d'atteinte de 1,50 m pour valider le checkpoint
@@ -175,6 +178,31 @@
             }
         });
     }
+
+    function escapeCsvField(value) {
+        return `"${String(value == null ? '' : value).replace(/"/g, '""')}"`;
+    }
+
+    document.getElementById('downloadCsv').addEventListener('click', () => {
+        const headers = ['id', 'horodatage_utc', 'latitude_deg', 'longitude_deg', 'altitude_m'];
+        const rows = points.slice().reverse().map(point => [
+            point.id,
+            point.time.toISOString(),
+            point.lat.toFixed(7),
+            point.lon.toFixed(7),
+            Number.isFinite(point.altitude) ? point.altitude.toFixed(1) : ''
+        ].map(escapeCsvField).join(';'));
+        const content = '\uFEFF' + [headers.map(escapeCsvField).join(';'), ...rows].join('\r\n');
+        const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `coordonnees_gnss_${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
 
     function setGnssStatus(online, message) {
         document.getElementById('gnssStatusText').textContent = message;

@@ -191,8 +191,8 @@ L’interface envoie notamment des actions `add_checkpoint`, `clear_route` et `m
   source de corrections RTK doit donc être fournie/configurée séparément pour
   obtenir une solution RTK.
 - La carte Leaflet et les fonds OpenStreetMap sont chargés depuis Internet.
-- Le bouton d’export CSV et certains éléments de statut affichés par l’interface
-  ne sont pas encore reliés à une fonctionnalité côté JavaScript.
+- L’export CSV télécharge les 100 derniers points conservés dans le journal de
+  la session.
 - Le guidage utilise une approximation plane en degrés convertis en mètres ;
   il ne remplace pas un système de navigation ou un dispositif
   d’évitement d’obstacles.

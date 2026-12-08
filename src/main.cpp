@@ -28,7 +28,7 @@
 #include "robot_state.h"        // Declare l'etat de partage du robot.
 #include "thread_functions.h"   // Declare les fonctions executees dans les threads.
 
-#define SERIAL_PORT    "/dev/ttyUSB0"   // chemin du port serie du recepteur GNSS.
+#define SERIAL_PORT    "/dev/serial0"   // chemin du port serie du recepteur GNSS.
 #define BAUDRATE       B115200          // debit de communication serie a 115200 bauds.
 #define WS_PORT        9002             // port d'ecoute du serveur WebSocket.
 
