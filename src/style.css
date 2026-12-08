@@ -107,6 +107,7 @@ main { width: min(1600px, 100%); margin: 0 auto; padding: 23px 30px 30px; }
 .download-button { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 4px; background: white; color: #536359; cursor: pointer; }
 .download-button:hover { color: var(--green); border-color: #a7c9ae; }
 .download-button svg { width: 14px; height: 14px; }
+.csv-export-status { margin-left: 10px; color: var(--amber); }
 .table-scroll { max-height: 297px; overflow: auto; scrollbar-color: #ccd7cb transparent; scrollbar-width: thin; }
 table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
 th { position: sticky; top: 0; z-index: 1; padding: 9px 10px; background: #f7f9f6; color: #727d74; font: 9px var(--mono); }

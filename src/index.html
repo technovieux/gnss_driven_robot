@@ -52,9 +52,9 @@
 
             <!-- DONNÉES CAPTEUR (CSV) -->
             <article class="panel table-panel">
-                <div class="panel-head"><div><h2 class="panel-title">Données capteur</h2><div class="panel-subtitle">Journal CSV · mise à jour continue</div></div><div class="table-meta"><button class="download-button" id="downloadCsv" title="Télécharger le CSV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M5 17v3h14v-3"/></svg></button></div></div>
+                <div class="panel-head"><div><h2 class="panel-title">Données capteur</h2><div class="panel-subtitle">Journal CSV · <span id="gnssConnection">connexion en attente</span></div></div><div class="table-meta"><button class="download-button" id="downloadCsv" title="Télécharger le CSV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M5 17v3h14v-3"/></svg></button></div></div>
                 <div class="table-scroll"><table><thead><tr><th>#</th><th>HEURE</th><th>LATITUDE</th><th>LONGITUDE</th><th>ALT. M</th></tr></thead><tbody id="csvRows"></tbody></table><div class="table-empty" id="emptyRows">En attente du premier point…</div></div>
-                <div class="table-foot"><span id="csvCount">0 lignes</span><span style="float:right">format .csv</span></div>
+                <div class="table-foot"><span id="csvCount">0 lignes</span><span id="csvExportStatus" role="status"></span><span style="float:right">format .csv</span></div>
             </article>
 
             <!-- STATISTIQUES -->

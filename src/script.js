@@ -14,6 +14,9 @@
 
     const csvRows = document.getElementById('csvRows');
     const csvCount = document.getElementById('csvCount');
+    const downloadButton = document.getElementById('downloadCsv');
+    const csvExportStatus = document.getElementById('csvExportStatus');
+    const connectionStatus = document.getElementById('gnssConnection');
     const emptyRows = document.getElementById('emptyRows');
     const cpRows = document.getElementById('cpRows');
     const emptyCpRows = document.getElementById('emptyCpRows');
@@ -193,7 +196,7 @@
         return `"${String(value == null ? '' : value).replace(/"/g, '""')}"`;
     }
 
-    document.getElementById('downloadCsv').addEventListener('click', () => {
+    downloadButton.addEventListener('click', () => {
         const headers = ['id', 'horodatage_utc', 'latitude_deg', 'longitude_deg', 'altitude_m'];
         const rows = points.slice().reverse().map(point => [
             point.id,
@@ -210,9 +213,18 @@
         link.download = `coordonnees_gnss_${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
         document.body.appendChild(link);
         link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        csvExportStatus.textContent = points.length
+            ? `Téléchargement lancé (${points.length} point${points.length > 1 ? 's' : ''})`
+            : 'CSV vide : aucune position reçue';
+        window.setTimeout(() => {
+            link.remove();
+            URL.revokeObjectURL(url);
+        }, 1000);
     });
+
+    function setConnectionStatus(message) {
+        connectionStatus.textContent = message;
+    }
 
     function setGnssStatus(online, message) {
         const statusText = document.getElementById('gnssStatusText');
@@ -255,6 +267,7 @@
                 routeCoordinates.push([lat, lon]);
             }
         }
+        setConnectionStatus('GNSS reçu');
         if (!progMode) {
             updateMap();
         }
@@ -265,10 +278,16 @@
         const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         const url = `${scheme}//${window.location.hostname || 'localhost'}:9002`;
         gnssSocket = new WebSocket(url, 'robot-protocol');
+        setConnectionStatus('connexion WebSocket…');
+        gnssSocket.onopen = () => setConnectionStatus('WebSocket connecté, attente GNSS');
         gnssSocket.onmessage = event => {
             try { handleGnssMessage(JSON.parse(event.data)); } catch(e){}
         };
-        gnssSocket.onclose = () => setTimeout(connectGnssWebSocket, 2000);
+        gnssSocket.onerror = () => setConnectionStatus('WebSocket inaccessible');
+        gnssSocket.onclose = () => {
+            setConnectionStatus('WebSocket déconnecté');
+            setTimeout(connectGnssWebSocket, 2000);
+        };
     }
 
     document.getElementById('manualMode').addEventListener('change', event => {
