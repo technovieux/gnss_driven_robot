@@ -112,7 +112,7 @@ void gnss_io_thread() {     // Configure le recepteur puis lit ses trames serie 
 
     const char *cmd_unlog = "unlog\r\n";            // Prepare la commande qui arrete les journaux existants du recepteur.
     const char *cmd_rover = "mode rover\r\n";       // Prepare la commande qui configure le recepteur en mode rover.
-    const char *cmd_gga = "gpgga com1 1\r\n";       // Prepare l'activation d'une trame GGA sur le port serie.
+    const char *cmd_gga = "gpgga 1\r\n";       // Prepare l'activation d'une trame GGA sur le port serie.
     const char *cmd_sat1 = "rtcm1033 com2\r\n";     // Prepare l'activation du message de correction RTCM 1033.
     const char *cmd_sat2 = "rtcm1006 com2\r\n";     // Prepare l'activation du message de correction RTCM 1006.
     const char *cmd_sat3 = "rtcm1074 com2\r\n";     // Prepare l'activation du message de correction RTCM 1074.
@@ -135,9 +135,9 @@ void gnss_io_thread() {     // Configure le recepteur puis lit ses trames serie 
     usleep(150000);
 
     if (write(serial_fd, cmd_gga, strlen(cmd_gga)) < 0)                 // Active l'emission des trames GGA sur le port serie.
-        std::cerr << "[UART] Echec envoi commande gngga 1" << std::endl;
+        std::cerr << "[UART] Echec envoi commande gpgga 1" << std::endl;
     else
-        std::cerr << "[UART] Commande gngga 1 envoyee" << std::endl;    // Confirme l'activation de GGA.
+        std::cerr << "[UART] Commande gpgga 1 envoyee" << std::endl;    // Confirme l'activation de GGA.
     usleep(150000);
 
     if (write(serial_fd, cmd_sat1, strlen(cmd_sat1)) < 0)               // Active le message RTCM 1033.
