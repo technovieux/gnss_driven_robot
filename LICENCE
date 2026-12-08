@@ -1,0 +1,12 @@
+# CC0 1.0 Universal
+
+SPDX-License-Identifier: CC0-1.0
+
+Sauf mention contraire, les fichiers de ce dépôt sont mis à disposition sous
+CC0 1.0 Universal.
+
+Texte officiel de la licence :
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Exception : les fichiers de `src/lib/` portant les mentions de copyright de
+Tom Clarke restent sous licence MIT et ne sont pas couverts par cette notice.

@@ -12,15 +12,15 @@ la position et programmer des points de passage.
 
 ## Fonctionnalités
 
-- Lecture du port série `/dev/serial0` en 115200 bauds, format 8N1.
+- Lecture du capteur GNSS sur le port série `/dev/serial0` en 115200 bauds, format 8N1.
 - Configuration du récepteur avec des commandes de type UM982 et lecture des
   trames GGA `GNGGA` et `GPGGA`.
 - Mise à jour de la position utilisée et affichée uniquement pour les modes
   de qualité GNSS 4 (RTK Fix) et 5 (RTK Float).
 - Affichage de la position et de la trajectoire sur une carte Leaflet.
 - Programmation de checkpoints par clic sur la carte et guidage séquentiel
-  vers ces points. Un point est considéré atteint dans un rayon d’environ
-  1,5 m.
+  vers ces points. (Un point est considéré atteint dans un rayon d’environ
+  1,5 m).
 - Commande manuelle avant, arrière, gauche, droite et arrêt.
 - Transmission des statistiques CPU et mémoire lues sur `/proc`.
 - Communication entre l’interface et le robot par WebSocket.
@@ -31,19 +31,19 @@ Le logiciel est prévu pour un système Linux de type Raspberry Pi. Le matériel
 attendu par le code est :
 
 - un récepteur GNSS compatible avec les commandes de configuration utilisées
-  dans `src/gnss_thread.cpp`, connecté au port série `/dev/serial0` ;
-- un Adafruit Motor HAT (adresse I²C par défaut `0x60`) ;
-- quatre moteurs à courant continu reliés aux ports 1 à 4 du HAT ;
+  dans `src/gnss_thread.cpp`, connecté au port série `/dev/serial0` (ici un WTRTK982)
+- un Adafruit Motor HAT (adresse I²C par défaut `0x60`)
+- quatre moteurs à courant continu reliés aux ports 1 à 4 du HAT
 - une carte disposant d’un bus I²C activé et des droits d’accès aux périphériques
   série et I²C.
 
 Dépendances logicielles :
 
-- `g++` avec prise en charge de C++11 ;
-- `make` et `pkg-config` ;
-- la bibliothèque de développement `libwebsockets` ;
-- Python 3 (le module standard `http.server` sert l’interface Web) ;
-- un navigateur moderne et une connexion réseau pour charger Leaflet et les
+- `g++` avec prise en charge de C++11
+- `make` et `pkg-config`
+- la bibliothèque de développement `libwebsockets`
+- Python 3 (le module standard `http.server` sert l’interface Web)
+- un navigateur et une connexion réseau pour charger Leaflet et les
   tuiles OpenStreetMap.
 
 Sur Debian ou Ubuntu, installez les outils de compilation et libwebsockets :
@@ -59,9 +59,17 @@ Python 3 est généralement déjà installé. Sinon :
 sudo apt install python3
 ```
 
-Activez l’interface I²C sur le système et vérifiez que le compte exécutant le
-programme peut accéder à `/dev/i2c-*` et `/dev/serial0`. Le nom du port série
-est actuellement défini en dur dans `src/main.cpp`.
+Activez l’interface I²C sur le système et vérifiez que l'accès à `/dev/i2c-*` et `/dev/serial0` est autorisé.
+Le nom du port série est actuellement défini en dur dans `src/main.cpp`.
+
+## Installation
+
+Clonez le repertoire du projet :
+
+```sh
+git clone https://github.com/technovieux/gnss_driven_robot.git
+cd gnss_driven_robot
+```
 
 ## Compilation
 
@@ -71,8 +79,9 @@ Depuis la racine du dépôt :
 make -C src
 ```
 
-Le binaire généré est `src/robot_core`. Pour vérifier la compilation sans
-conserver le binaire temporaire :
+Le binaire généré est `src/robot_core`. 
+
+Pour vérifier la compilation sansconserver le binaire temporaire :
 
 ```sh
 make -C src compiletest
@@ -94,14 +103,11 @@ cd src
 ./robot_core
 ```
 
-Ouvrez ensuite **http://localhost:8080** sur la machine du robot. Depuis un
-autre appareil du même réseau, remplacez `localhost` par l’adresse IP du robot,
-par exemple `http://192.168.1.50:8080`. Le navigateur se connecte au serveur
-WebSocket sur le port `9002` du même hôte.
+Ouvrez ensuite **http://IP_DU_ROBOT:8080**. 
+Le navigateur se connecte au serveur WebSocket sur le port `9002` du même hôte.
 
-Le processus doit rester lancé pour que les deux serveurs, la lecture GNSS et
-le contrôle moteur fonctionnent. Arrêtez-le avec `Ctrl+C` ; les threads
-terminent alors leur exécution et le code libère les moteurs.
+Le processus doit rester lancé pour que les deux serveurs, la lecture GNSS et le contrôle moteur fonctionnent. 
+Arrêtez-le avec `Ctrl+C`, les threads se terminent proprement et le code libère les moteurs.
 
 ## Utilisation de l’interface
 
@@ -116,8 +122,8 @@ terminent alors leur exécution et le code libère les moteurs.
 
 Le contrôle automatique ne commande les moteurs que lorsqu’une route existe,
 qu’une position a été reçue et que la qualité GNSS est au moins RTK Float
-(mode 4 ou 5). En mode manuel, les commandes ont priorité sur le guidage
-automatique.
+(mode 4 ou 5). 
+En mode manuel, les commandes ont priorité sur le guidage automatique.
 
 ## Architecture
 
@@ -137,11 +143,10 @@ src/
 └── lib/                       # Pilote I²C/PWM et classes Adafruit Motor HAT
 ```
 
-Le serveur HTTP est lancé avec `python3 -m http.server 8080`. Le serveur
-WebSocket libwebsockets écoute sur le port `9002` et utilise le protocole
-`robot-protocol`. L’interface envoie notamment des actions
-`add_checkpoint`, `clear_route` et `manual_move`. Les messages du robot sont
-des objets JSON de type `gnss_update` ou `system_stats`.
+Le serveur HTTP est lancé avec `python3 -m http.server 8080`. 
+Le serveur WebSocket libwebsockets écoute sur le port `9002` et utilise le protocole
+`robot-protocol`. 
+L’interface envoie notamment des actions `add_checkpoint`, `clear_route` et `manual_move`. Les messages du robot sont des objets JSON de type `gnss_update` ou `system_stats`.
 
 ## Limites connues
 
@@ -156,7 +161,7 @@ des objets JSON de type `gnss_update` ou `system_stats`.
 - Le bouton d’export CSV et certains éléments de statut affichés par l’interface
   ne sont pas encore reliés à une fonctionnalité côté JavaScript.
 - Le guidage utilise une approximation plane en degrés convertis en mètres ;
-  il ne remplace pas un système de navigation certifié ou un dispositif
+  il ne remplace pas un système de navigation ou un dispositif
   d’évitement d’obstacles.
 
 ## Dépannage
@@ -174,5 +179,9 @@ des objets JSON de type `gnss_update` ou `system_stats`.
 
 ## Licence
 
-Les fichiers de `src/lib` contiennent les mentions de licence MIT de leurs
-auteurs. Aucune licence globale du dépôt n’est indiquée ici.
+Sauf mention contraire, les fichiers originaux de ce dépôt sont mis à
+disposition sous **CC0 1.0 Universal** (domaine public).
+La notice et le lien vers le texte officiel sont dans [`LICENCE`](./LICENCE).
+
+Les fichiers de `src/lib/` portant les mentions de copyright de Tom Clarke
+proviennent de [adafruit-motor-hat-cpp-library](https://github.com/tomfclarke/adafruit-motor-hat-cpp-library) et restent sous licence MIT. Ils ne sont pas couverts par la dédicace CC0.
