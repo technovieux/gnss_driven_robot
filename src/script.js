@@ -20,6 +20,7 @@
     //3d test
     const csvRows = document.getElementById('csvRows');
     const emptyRows = document.getElementById('emptyRows');
+    const downloadCsv = document.getElementById('downloadCsv');
     const cpRows = document.getElementById('cpRows');
     const emptyCpRows = document.getElementById('emptyCpRows');
     const mapCanvas = document.getElementById('mapCanvas');
@@ -441,10 +442,29 @@ function renderPlot3d(force = false) {
         }
     });
 
+    downloadCsv.addEventListener('click', () => {
+        const header = ['#', 'HEURE', 'LATITUDE', 'LONGITUDE', 'ALTITUDE (m)'];
+        const rows = points.slice().reverse().map(point => [
+            point.id,
+            point.time.toISOString(),
+            point.lat,
+            point.lon,
+            Number.isFinite(point.altitude) ? point.altitude : ''
+        ]);
+        const csv = [header, ...rows].map(row => row.join(';')).join('\r\n');
+        const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+        link.href = url;
+        link.download = `coordonnees_gnss_${timestamp}.csv`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+    });
+
     function addPoint() {
         const point = { id: points.length + 1, time: new Date(), lat: position.lat, lon: position.lon, altitude };
         points.unshift(point);
-        if (points.length > 100) points.pop();
         const row = document.createElement('tr');
         row.innerHTML = `<td>${point.id}</td><td>${point.time.toLocaleTimeString('fr-FR')}</td><td>${point.lat.toFixed(6)}</td><td>${point.lon.toFixed(6)}</td><td>${Number.isFinite(point.altitude) ? point.altitude.toFixed(1) : '—'}</td>`;
         csvRows.prepend(row);
