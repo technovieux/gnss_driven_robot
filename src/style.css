@@ -72,6 +72,8 @@ main { width: min(1600px, 100%); margin: 0 auto; padding: 23px 30px 30px; }
     box-shadow: 0 2px 6px rgba(26, 47, 31, .025);
 }
 .panel-head { min-height: 53px; padding: 12px 15px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); }
+.checkpoint-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.checkpoint-actions .icon-button { height: 24px; font-size: 9px; }
 .panel-title { margin: 0; font-size: 12px; font-weight: 800; }
 .panel-subtitle { margin-top: 3px; color: var(--muted); font-size: 10px; }
 .head-meta { display: flex; align-items: center; gap: 7px; color: var(--muted); font: 10px var(--mono); }

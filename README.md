@@ -114,7 +114,10 @@ Arrêtez-le avec `Ctrl+C`, les threads se terminent proprement et le code libèr
 - **Carte :** affiche la position reçue et les points relevés pendant la
   session.
 - **PROG :** active le mode programmation ; cliquez sur la carte pour ajouter
-  des checkpoints. Cliquez sur **Effacer** pour effacer la route.
+  des checkpoints. **Importer CSV** charge une route avec des colonnes
+  `latitude` et `longitude` (ou `lat` et `lon`), séparées par une virgule ou
+  un point-virgule ; l’import remplace la route actuelle après confirmation.
+  Cliquez sur **Effacer** pour effacer la route.
 - **Pilotage manuel :** activez le mode manuel, puis utilisez les flèches.
   Relâcher une touche de direction envoie la commande d’arrêt.
 - **Mesures :** le programme envoie les pourcentages CPU et mémoire au

@@ -127,6 +127,89 @@ function renderPlot3d() {
 
     let cpSplineLine = null;
 
+    function parseCsvRow(line, delimiter) {
+        const fields = [];
+        let field = '';
+        let quoted = false;
+
+        for (let i = 0; i < line.length; i++) {
+            const character = line[i];
+            if (character === '"') {
+                if (quoted && line[i + 1] === '"') {
+                    field += '"';
+                    i++;
+                } else {
+                    quoted = !quoted;
+                }
+            } else if (character === delimiter && !quoted) {
+                fields.push(field.trim());
+                field = '';
+            } else {
+                field += character;
+            }
+        }
+
+        if (quoted) throw new Error('guillemet non fermé');
+        fields.push(field.trim());
+        return fields;
+    }
+
+    function parseCheckpointCsv(csvText) {
+        const rows = csvText.replace(/^\uFEFF/, '').split(/\r\n?|\n/);
+        const firstRow = rows.find(row => row.trim());
+        if (!firstRow) throw new Error('le fichier est vide');
+
+        const delimiter = (firstRow.match(/;/g) || []).length > (firstRow.match(/,/g) || []).length ? ';' : ',';
+        const firstFields = parseCsvRow(firstRow, delimiter);
+        const normalizeHeader = value => value.toLowerCase().replace(/[\s_-]/g, '');
+        const latitudeHeaders = ['lat', 'latitude'];
+        const longitudeHeaders = ['lon', 'lng', 'long', 'longitude'];
+        let latitudeIndex = firstFields.findIndex(value => latitudeHeaders.includes(normalizeHeader(value)));
+        let longitudeIndex = firstFields.findIndex(value => longitudeHeaders.includes(normalizeHeader(value)));
+        let firstDataRow = 0;
+
+        if (latitudeIndex !== -1 && longitudeIndex !== -1) {
+            firstDataRow = rows.indexOf(firstRow) + 1;
+        } else {
+            latitudeIndex = 0;
+            longitudeIndex = 1;
+        }
+
+        const imported = [];
+        const invalidLines = [];
+        rows.forEach((row, index) => {
+            if (index < firstDataRow || !row.trim()) return;
+
+            const fields = parseCsvRow(row, delimiter);
+            const parseCoordinate = value => {
+                const normalized = delimiter === ';' ? value.replace(',', '.') : value;
+                return normalized.trim() === '' ? NaN : Number(normalized);
+            };
+            const lat = parseCoordinate(fields[latitudeIndex] || '');
+            const lon = parseCoordinate(fields[longitudeIndex] || '');
+            if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+                invalidLines.push(index + 1);
+                return;
+            }
+            imported.push({ id: imported.length + 1, lat, lon, reached: false });
+        });
+
+        if (invalidLines.length) {
+            throw new Error(`coordonnées invalides aux lignes ${invalidLines.join(', ')}`);
+        }
+        if (!imported.length) throw new Error('aucun checkpoint trouvé');
+        return imported;
+    }
+
+    function syncCheckpointsToRobot() {
+        if (!gnssSocket || gnssSocket.readyState !== WebSocket.OPEN) return false;
+        gnssSocket.send(JSON.stringify({ action: 'clear_route' }));
+        checkpoints.forEach(cp => {
+            gnssSocket.send(JSON.stringify({ action: 'add_checkpoint', lat: cp.lat, lng: cp.lon }));
+        });
+        return true;
+    }
+
     function renderCheckpoints() {
         console.log("[PROG] Rendu des checkpoints, total :", checkpoints.length);
         cpRows.innerHTML = '';
@@ -200,6 +283,39 @@ function renderPlot3d() {
 
         if (gnssSocket && gnssSocket.readyState === WebSocket.OPEN) {
             gnssSocket.send(JSON.stringify({ action: "add_checkpoint", lat: newCp.lat, lng: newCp.lon }));
+        }
+    });
+
+    const checkpointCsvInput = document.getElementById('checkpointCsvInput');                                               //mise en place du bouton et création des fichiers
+    document.getElementById('uploadCheckpointCsv').addEventListener('click', () => checkpointCsvInput.click());             //mise en place du bouton et création des fichiers
+    checkpointCsvInput.addEventListener('change', async () => {                                                             //mise en place du bouton et création des fichiers
+        const file = checkpointCsvInput.files[0];                                                                           //mise en place du bouton et création des fichiers
+        if (!file) return;
+
+        let imported;
+        try {
+            imported = parseCheckpointCsv(await file.text());
+        } catch (error) {
+            alert(`Import CSV impossible : ${error.message}`);
+            checkpointCsvInput.value = '';
+            return;
+        }
+
+        if (checkpoints.length && !confirm(`Remplacer les ${checkpoints.length} checkpoints actuels par les ${imported.length} du fichier CSV ?`)) {
+            checkpointCsvInput.value = '';
+            return;
+        }
+
+        checkpoints.splice(0, checkpoints.length, ...imported);
+        renderCheckpoints();
+        checkpointCsvInput.value = '';
+
+        try {
+            if (!syncCheckpointsToRobot()) {
+                alert('Les checkpoints sont affichés, mais le robot n’est pas connecté : la route n’a pas été envoyée.');
+            }
+        } catch (error) {
+            alert(`Les checkpoints sont affichés, mais leur envoi au robot a échoué : ${error.message}`);
         }
     });
 
