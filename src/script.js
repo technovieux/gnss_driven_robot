@@ -42,10 +42,24 @@ function pushPoint3d(lat, lon, alt) {
     track3d.t.push(track3d.t.length);
 }
 
-function renderPlot3d() {
+function renderPlot3d(force = false) {
     const now = Date.now();
-    if (now - lastPlotTime < 1000) return;   // 1 rafraîchissement par seconde max
+    if (!force && now - lastPlotTime < 1000) return;   // 1 rafraîchissement par seconde max
     lastPlotTime = now;
+    const maxDistanceFromOrigin = values => values.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+    const axisLength = Math.max(
+        maxDistanceFromOrigin(track3d.x),
+        maxDistanceFromOrigin(track3d.y),
+        maxDistanceFromOrigin(track3d.z),
+        1
+    ) * 0.15;
+    const axisRange = values => {
+        const [minimum, maximum] = values.reduce(
+            ([min, max], value) => [Math.min(min, value), Math.max(max, value)],
+            [0, 0]
+        );
+        return [Math.min(minimum, -axisLength * 0.1), Math.max(maximum, axisLength) * 1.1];
+    };
     const traces = [{
         type: 'scatter3d',
         mode: 'lines+markers',
@@ -54,6 +68,27 @@ function renderPlot3d() {
         line:   { width: 5, color: track3d.t, colorscale: 'Viridis' },  // dégradé = sens du temps
         marker: { size: 2, color: track3d.t, colorscale: 'Viridis' }
     }];
+
+    [
+        { name: 'Est (X)', color: '#e05252', u: axisLength, v: 0, w: 0 },
+        { name: 'Nord (Y)', color: '#398c57', u: 0, v: axisLength, w: 0 },
+        { name: 'Altitude (Z)', color: '#477fce', u: 0, v: 0, w: axisLength }
+    ].forEach(axis => traces.push({
+        type: 'cone',
+        name: axis.name,
+        x: [0],
+        y: [0],
+        z: [0],
+        u: [axis.u],
+        v: [axis.v],
+        w: [axis.w],
+        anchor: 'tail',
+        sizemode: 'absolute',
+        sizeref: axisLength * 0.25,
+        colorscale: [[0, axis.color], [1, axis.color]],
+        showscale: false,
+        hovertemplate: `${axis.name}<extra></extra>`
+    }));
 
     if (track3d.x.length) {
         const lastIndex = track3d.x.length - 1;
@@ -74,15 +109,21 @@ function renderPlot3d() {
         });
     }
 
+    if (typeof Plotly === 'undefined') {
+        console.error('Plotly est indisponible : impossible d’afficher le graphique 3D.');
+        return;
+    }
+
     Plotly.react('plot3d', traces, {
         margin: { l: 0, r: 0, t: 0, b: 0 },
         scene: {
             aspectmode: 'data',                       // échelles réelles en mètres
-            xaxis: { title: 'Est (m)' },
-            yaxis: { title: 'Nord (m)' },
-            zaxis: { title: 'Alt. (m)' }
+            xaxis: { title: 'Est (m)', range: axisRange(track3d.x) },
+            yaxis: { title: 'Nord (m)', range: axisRange(track3d.y) },
+            zaxis: { title: 'Alt. (m)', range: axisRange(track3d.z) }
         }
-    }, { responsive: true, displaylogo: false });
+    }, { responsive: true, displaylogo: false })
+        .catch(error => console.error('Erreur lors du rendu du graphique 3D :', error));
 }
 
 
@@ -410,7 +451,7 @@ function renderPlot3d() {
                 lastGnssPointKey = key;
                 routeCoordinates.push([lat, lon]);
                 pushPoint3d(lat, lon, altitude);
-                renderPlot3d();
+                renderPlot3d(track3d.x.length === 1);
                 addPoint();
             }
             updateMap();
@@ -423,7 +464,11 @@ function renderPlot3d() {
         const url = `${scheme}//${window.location.hostname || 'localhost'}:9002`;
         gnssSocket = new WebSocket(url, 'robot-protocol');
         gnssSocket.onmessage = event => {
-            try { handleGnssMessage(JSON.parse(event.data)); } catch(e){}
+            try {
+                handleGnssMessage(JSON.parse(event.data));
+            } catch (error) {
+                console.error('Erreur lors du traitement d’un message WebSocket :', error);
+            }
         };
         gnssSocket.onclose = () => setTimeout(connectGnssWebSocket, 2000);
     }
@@ -441,5 +486,6 @@ function renderPlot3d() {
     });
 
     document.getElementById('centerMap').addEventListener('click', () => leafletMap.setView([position.lat, position.lon], 17));
+    renderPlot3d(true);
     connectGnssWebSocket();
 })();
