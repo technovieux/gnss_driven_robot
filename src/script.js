@@ -28,29 +28,69 @@
 
 
 
-const track3d = { x: [], y: [], z: [], t: [] };
+const track3d = { x: [], y: [], z: [], t: [], latitude: [], longitude: [], altitude: [] };
 let ref3d = null;               // premier point = origine locale
 let lastPlotTime = 0;
 
 function pushPoint3d(lat, lon, alt) {
     if (!Number.isFinite(alt)) return;
-    if (!ref3d) ref3d = { lat, lon, alt };
+    if (!ref3d) {
+        ref3d = { lat, lon, alt };
+        document.getElementById('plot3dOrigin').textContent =
+            `Origine GNSS : ${lat.toFixed(7)}°, ${lon.toFixed(7)}° · ${alt.toFixed(2)} m`;
+    }
     const R = 111320; // mètres par degré de latitude
     track3d.x.push((lon - ref3d.lon) * R * Math.cos(ref3d.lat * Math.PI / 180)); // Est (m)
     track3d.y.push((lat - ref3d.lat) * R);                                       // Nord (m)
     track3d.z.push(alt - ref3d.alt);                                             // Altitude relative (m)
     track3d.t.push(track3d.t.length);
+    track3d.latitude.push(lat);
+    track3d.longitude.push(lon);
+    track3d.altitude.push(alt);
+}
+
+function getTrackSplinePoints(track, samplesPerSegment = 12) {
+    const count = track.x.length;
+    if (count < 3) {
+        return { x: [...track.x], y: [...track.y], z: [...track.z], t: [...track.t] };
+    }
+
+    const curve = { x: [], y: [], z: [], t: [] };
+    const interpolate = (p0, p1, p2, p3, amount) => 0.5 * (
+        2 * p1 +
+        (-p0 + p2) * amount +
+        (2 * p0 - 5 * p1 + 4 * p2 - p3) * amount ** 2 +
+        (-p0 + 3 * p1 - 3 * p2 + p3) * amount ** 3
+    );
+
+    for (let i = 0; i < count - 1; i++) {
+        const p0 = Math.max(0, i - 1);
+        const p1 = i;
+        const p2 = i + 1;
+        const p3 = Math.min(count - 1, i + 2);
+
+        for (let step = i === 0 ? 0 : 1; step <= samplesPerSegment; step++) {
+            const amount = step / samplesPerSegment;
+            curve.x.push(interpolate(track.x[p0], track.x[p1], track.x[p2], track.x[p3], amount));
+            curve.y.push(interpolate(track.y[p0], track.y[p1], track.y[p2], track.y[p3], amount));
+            curve.z.push(interpolate(track.z[p0], track.z[p1], track.z[p2], track.z[p3], amount));
+            curve.t.push(track.t[p1] + (track.t[p2] - track.t[p1]) * amount);
+        }
+    }
+
+    return curve;
 }
 
 function renderPlot3d(force = false) {
     const now = Date.now();
     if (!force && now - lastPlotTime < 1000) return;   // 1 rafraîchissement par seconde max
     lastPlotTime = now;
+    const spline = getTrackSplinePoints(track3d);
     const maxDistanceFromOrigin = values => values.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
     const axisLength = Math.max(
-        maxDistanceFromOrigin(track3d.x),
-        maxDistanceFromOrigin(track3d.y),
-        maxDistanceFromOrigin(track3d.z),
+        maxDistanceFromOrigin(spline.x),
+        maxDistanceFromOrigin(spline.y),
+        maxDistanceFromOrigin(spline.z),
         1
     ) * 0.15;
     const axisRange = values => {
@@ -62,11 +102,19 @@ function renderPlot3d(force = false) {
     };
     const traces = [{
         type: 'scatter3d',
-        mode: 'lines+markers',
+        mode: 'lines',
         name: 'Trajectoire',
+        x: spline.x, y: spline.y, z: spline.z,
+        line: { width: 8, color: spline.t, colorscale: 'Viridis' },
+        hoverinfo: 'skip'
+    }, {
+        type: 'scatter3d',
+        mode: 'markers',
+        name: 'Points du robot',
         x: track3d.x, y: track3d.y, z: track3d.z,
-        line:   { width: 5, color: track3d.t, colorscale: 'Viridis' },  // dégradé = sens du temps
-        marker: { size: 2, color: track3d.t, colorscale: 'Viridis' }
+        customdata: track3d.latitude.map((lat, index) => [lat, track3d.longitude[index], track3d.altitude[index]]),
+        marker: { size: 6, color: '#111111', line: { color: '#ffffff', width: 1 } },
+        hovertemplate: 'Point %{pointNumber}<br>Est %{x:.2f} m<br>Nord %{y:.2f} m<br>Alt. relative %{z:.2f} m<br>Latitude %{customdata[0]:.7f}°<br>Longitude %{customdata[1]:.7f}°<br>Altitude %{customdata[2]:.2f} m<extra></extra>'
     }];
 
     [
@@ -99,13 +147,14 @@ function renderPlot3d(force = false) {
             x: [track3d.x[lastIndex]],
             y: [track3d.y[lastIndex]],
             z: [track3d.z[lastIndex]],
+            customdata: [[track3d.latitude[lastIndex], track3d.longitude[lastIndex], track3d.altitude[lastIndex]]],
             marker: {
                 size: 7,
                 color: '#e05252',
                 symbol: 'diamond',
                 line: { color: '#ffffff', width: 1.5 }
             },
-            hovertemplate: 'Position actuelle<br>Est %{x:.2f} m<br>Nord %{y:.2f} m<br>Alt. %{z:.2f} m<extra></extra>'
+            hovertemplate: 'Position actuelle du robot<br>Latitude %{customdata[0]:.7f}°<br>Longitude %{customdata[1]:.7f}°<br>Altitude %{customdata[2]:.2f} m<extra></extra>'
         });
     }
 
@@ -116,11 +165,13 @@ function renderPlot3d(force = false) {
 
     Plotly.react('plot3d', traces, {
         margin: { l: 0, r: 0, t: 0, b: 0 },
+        showlegend: false,
         scene: {
+            uirevision: 'robot-track',
             aspectmode: 'data',                       // échelles réelles en mètres
-            xaxis: { title: 'Est (m)', range: axisRange(track3d.x) },
-            yaxis: { title: 'Nord (m)', range: axisRange(track3d.y) },
-            zaxis: { title: 'Alt. (m)', range: axisRange(track3d.z) }
+            xaxis: { title: 'Est (m)', range: axisRange(spline.x) },
+            yaxis: { title: 'Nord (m)', range: axisRange(spline.y) },
+            zaxis: { title: 'Alt. (m)', range: axisRange(spline.z) }
         }
     }, { responsive: true, displaylogo: false })
         .catch(error => console.error('Erreur lors du rendu du graphique 3D :', error));
