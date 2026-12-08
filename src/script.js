@@ -11,11 +11,71 @@
     let validPositionCount = 0;
     let lastGnssPointKey = "";
 
+
+
+
+
+
+
+    //3d test
     const csvRows = document.getElementById('csvRows');
     const emptyRows = document.getElementById('emptyRows');
     const cpRows = document.getElementById('cpRows');
     const emptyCpRows = document.getElementById('emptyCpRows');
     const mapCanvas = document.getElementById('mapCanvas');
+
+
+
+
+
+const track3d = { x: [], y: [], z: [], t: [] };
+let ref3d = null;               // premier point = origine locale
+let lastPlotTime = 0;
+
+function pushPoint3d(lat, lon, alt) {
+    if (!Number.isFinite(alt)) return;
+    if (!ref3d) ref3d = { lat, lon, alt };
+    const R = 111320; // mètres par degré de latitude
+    track3d.x.push((lon - ref3d.lon) * R * Math.cos(ref3d.lat * Math.PI / 180)); // Est (m)
+    track3d.y.push((lat - ref3d.lat) * R);                                       // Nord (m)
+    track3d.z.push(alt - ref3d.alt);                                             // Altitude relative (m)
+    track3d.t.push(track3d.t.length);
+}
+
+function renderPlot3d() {
+    const now = Date.now();
+    if (now - lastPlotTime < 1000) return;   // 1 rafraîchissement par seconde max
+    lastPlotTime = now;
+    Plotly.react('plot3d', [{
+        type: 'scatter3d',
+        mode: 'lines+markers',
+        x: track3d.x, y: track3d.y, z: track3d.z,
+        line:   { width: 5, color: track3d.t, colorscale: 'Viridis' },  // dégradé = sens du temps
+        marker: { size: 2, color: track3d.t, colorscale: 'Viridis' }
+    }], {
+        margin: { l: 0, r: 0, t: 0, b: 0 },
+        scene: {
+            aspectmode: 'data',                       // échelles réelles en mètres
+            xaxis: { title: 'Est (m)' },
+            yaxis: { title: 'Nord (m)' },
+            zaxis: { title: 'Alt. (m)' }
+        }
+    }, { responsive: true, displaylogo: false });
+}
+
+
+
+//3d test!
+
+
+
+
+
+
+
+
+
+
 
     const leafletMap = L.map(mapCanvas, { zoomControl: false }).setView([position.lat, position.lon], 17);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(leafletMap);
@@ -211,6 +271,8 @@
             if (key !== lastGnssPointKey) {
                 lastGnssPointKey = key;
                 routeCoordinates.push([lat, lon]);
+                pushPoint3d(lat, lon, altitude);
+                renderPlot3d();
                 addPoint();
             }
             updateMap();

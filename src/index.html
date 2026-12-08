@@ -12,7 +12,11 @@
 <body>
     <main>
         <section class="dashboard" aria-label="Tableau de bord du capteur">
-
+            <!--  CARTE 3D          -->
+            <article class="panel">
+                <div class="panel-head"><div><h2 class="panel-title">Trajectoire 3D</h2><div class="panel-subtitle">Est · Nord · Altitude (m)</div></div></div>
+                <div id="plot3d" style="width:100%;height:300px"></div>
+            </article>
             <!-- CARTE 2D AVEC BOUTON PROG -->
             <article class="panel">
                 <div class="panel-head"><div><h2 class="panel-title">Trajectoire en direct</h2><div class="panel-subtitle">OpenStreetMap · cap en haut</div></div></div>
@@ -101,6 +105,7 @@
     </main>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

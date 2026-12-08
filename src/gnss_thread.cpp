@@ -2,8 +2,6 @@
 #include "thread_functions.h" // Rend visibles les declarations des fonctions GNSS.
 
 #include <cmath> // Fournit atan2 pour calculer le cap GNSS.
-#include <cerrno> // Fournit errno et les codes d'erreur de lecture.
-#include <chrono> // Fournit l'horloge monotone pour diagnostiquer l'absence de donnees serie.
 #include <cstdio> // Fournit snprintf pour creer le message JSON.
 #include <cstdlib> // Fournit atof et atoi pour convertir les champs numeriques.
 #include <cstring> // Fournit les fonctions de manipulation des chaines C.
@@ -57,6 +55,8 @@ void parse_nmea_gga(char *line) {                                               
             int mode = atoi(mode_str.c_str());  // Convertit le mode de qualite en entier.
             current_gnss_mode = mode;           // Met a jour le mode GNSS partage avec le controle moteur.
 
+            // Affiche la trame et son niveau de qualite pour le diagnostic.
+            std::cout << "[UART-GGA] " << line << std::endl;                    // affiche le contenu de la trame GGA.
             std::cout << "[GNSS] GGA recue, qualite=" << mode << std::endl;     // affiche son mode de qualite.
 
 
@@ -72,6 +72,8 @@ void parse_nmea_gga(char *line) {                                               
 
                     if (lat_dir_str == "S") lat = -lat; // Rend negative une latitude situee au sud de l'equateur.
                     if (lng_dir_str == "W") lng = -lng; // Rend negative une longitude situee a l'ouest du meridien.
+                    double altitude = 0.0;
+                    if (tokens.size() > 9 && !tokens[9].empty()) altitude = atof(tokens[9].c_str()); // Altitude MSL en mètres (champ 9 du GGA)
 
                     route_mutex.lock();                 // Protege les mises a jour de position partagees avec les autres threads.
                     if (current_position.lat != 0.0) {  // Calcule le cap si une position precedente est deja connue.
@@ -86,8 +88,8 @@ void parse_nmea_gga(char *line) {                                               
                     if (web_client != nullptr) {                            // Envoie une mise a jour seulement si un navigateur est connecte.
                         char json_msg[512];                                 // Reserve un tampon pour le message JSON de position.
                         int json_len = snprintf(json_msg, sizeof(json_msg), // Formate le message dans le tampon sans depassement.
-                            "{\"type\":\"gnss_update\",\"lat\":%.7f,\"lng\":%.7f,\"mode\":%d,\"heading\":%.1f,\"altitude\":120.0,\"remaining_cp\":%d}", // Definit les champs transmis a l'interface.
-                            lat, lng, mode, current_heading, (int)checkpoints.size()); // Insere la position, le mode, le cap et le nombre de points restants.
+                            "{\"type\":\"gnss_update\",\"lat\":%.7f,\"lng\":%.7f,\"mode\":%d,\"heading\":%.1f,\"altitude\":%.3f,\"remaining_cp\":%d}",
+                            lat, lng, mode, current_heading, altitude, (int)checkpoints.size());
 
                         unsigned char *buf = (unsigned char*)malloc(LWS_PRE + json_len);        // Alloue l'espace de transmission requis par libwebsockets.
                         if (buf != nullptr) {                                                   // Continue seulement si l'allocation a reussi.
@@ -108,11 +110,10 @@ void parse_nmea_gga(char *line) {                                               
 void gnss_io_thread() {     // Configure le recepteur puis lit ses trames serie en continu.
     char line_buffer[512];  // Accumule les caracteres jusqu'a la fin d'une ligne NMEA.
     int idx = 0;            // Indique la position d'ecriture dans le tampon courant.
-    auto last_rx = std::chrono::steady_clock::now(); // Suit le dernier octet recu pour signaler une liaison silencieuse.
 
     const char *cmd_unlog = "unlog\r\n";            // Prepare la commande qui arrete les journaux existants du recepteur.
     const char *cmd_rover = "mode rover\r\n";       // Prepare la commande qui configure le recepteur en mode rover.
-    const char *cmd_gga = "gpgga 1\r\n";       // Prepare l'activation d'une trame GGA sur le port serie.
+    const char *cmd_gga = "gpgga com1 1\r\n";       // Prepare l'activation d'une trame GGA sur le port serie.
     const char *cmd_sat1 = "rtcm1033 com2\r\n";     // Prepare l'activation du message de correction RTCM 1033.
     const char *cmd_sat2 = "rtcm1006 com2\r\n";     // Prepare l'activation du message de correction RTCM 1006.
     const char *cmd_sat3 = "rtcm1074 com2\r\n";     // Prepare l'activation du message de correction RTCM 1074.
@@ -135,9 +136,9 @@ void gnss_io_thread() {     // Configure le recepteur puis lit ses trames serie 
     usleep(150000);
 
     if (write(serial_fd, cmd_gga, strlen(cmd_gga)) < 0)                 // Active l'emission des trames GGA sur le port serie.
-        std::cerr << "[UART] Echec envoi commande gpgga 1" << std::endl;
+        std::cerr << "[UART] Echec envoi commande gngga 1" << std::endl;
     else
-        std::cerr << "[UART] Commande gpgga 1 envoyee" << std::endl;    // Confirme l'activation de GGA.
+        std::cerr << "[UART] Commande gngga 1 envoyee" << std::endl;    // Confirme l'activation de GGA.
     usleep(150000);
 
     if (write(serial_fd, cmd_sat1, strlen(cmd_sat1)) < 0)               // Active le message RTCM 1033.
@@ -190,22 +191,16 @@ void gnss_io_thread() {     // Configure le recepteur puis lit ses trames serie 
 
     while (!shutdown_requested) { // Lit le flux serie jusqu'a la demande d'arret.
         char c;                                         // Recoit le prochain caractere disponible sur le port serie.
-        ssize_t bytes_read = read(serial_fd, &c, 1);    // Lit un caractere lorsque le recepteur en a transmis un.
-        if (bytes_read > 0) {                           // Traite un caractere si des donnees sont disponibles.
-            last_rx = std::chrono::steady_clock::now(); // Actualise l'instant de reception du dernier octet.
+        if (read(serial_fd, &c, 1) > 0) {               // Lit un caractere lorsque le recepteur en a transmis un.
             if (c != '\r' && c != '\n' && idx < 510) {  // Accumule les caracteres sauf les fins de ligne et les depassements.
                 line_buffer[idx++] = c;                 // Ajoute le caractere au tampon et avance sa position.
             } 
-            else if (c == '\n' || c == '\r') {         // Traite le tampon avec une fin de ligne LF ou CR.
+            else if (c == '\n') {                       // Traite le tampon lorsque le caractere de fin de ligne est recu.
                 line_buffer[idx] = '\0';                // Termine la ligne accumulee comme une chaine C.
 
-                if (idx > 0) {                         // Ignore les lignes trop courtes pour constituer une trame utile.
-                    if (line_buffer[0] == '$') {        // Affiche les phrases NMEA pour confirmer le flux de donnees GNSS.
-                        if (strstr(line_buffer, "$GNGGA") || strstr(line_buffer, "$GPGGA")) {
-                            std::cerr << "[UART-GGA] " << line_buffer << std::endl;
-                        } else {
-                            std::cerr << "[UART-RX] " << line_buffer << std::endl;
-                        }
+                if (idx > 10) {                         // Ignore les lignes trop courtes pour constituer une trame utile.
+                    if (strstr(line_buffer, "$GNGGA") || strstr(line_buffer, "$GPGGA")) {   // Detecte les deux variantes de trame GGA.
+                        std::cerr << "[UART-GGA] " << line_buffer << std::endl;             // Affiche la trame GNSS recue.
                     }
                     if ((strstr(line_buffer, "$GNGGA") || strstr(line_buffer, "$GPGGA")) && ntrip_sock != -1) { // Transmet GGA au serveur NTRIP si un socket existe.
                         char full_line[512];                                                                    // Reserve un tampon pour ajouter les fins de ligne NMEA.
@@ -216,15 +211,6 @@ void gnss_io_thread() {     // Configure le recepteur puis lit ses trames serie 
                 }
                 idx = 0;                                // Reinitialise le tampon pour recevoir la prochaine ligne.
             }
-        } else if (bytes_read < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
-            perror("[UART] Erreur de lecture");
-            return;
-        }
-
-        const auto now = std::chrono::steady_clock::now();
-        if (now - last_rx >= std::chrono::seconds(5)) {
-            std::cerr << "[UART] Aucun octet recu depuis 5 secondes; verifier le port, le cablage TX/RX et le debit." << std::endl;
-            last_rx = now;
         }
         usleep(500);
     }
