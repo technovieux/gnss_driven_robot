@@ -12,7 +12,7 @@ la position et programmer des points de passage.
 
 ## Fonctionnalités
 
-- Lecture du capteur GNSS sur le port série `/dev/serial0` en 115200 bauds, format 8N1.
+- Lecture du capteur GNSS sur le port série `/dev/ttyUSB0` en 115200 bauds, format 8N1.
 - Configuration du récepteur avec des commandes de type UM982 et lecture des
   trames GGA `GNGGA` et `GPGGA`.
 - Mise à jour de la position utilisée et affichée uniquement pour les modes
@@ -31,7 +31,7 @@ Le logiciel est prévu pour un système Linux de type Raspberry Pi. Le matériel
 attendu par le code est :
 
 - un récepteur GNSS compatible avec les commandes de configuration utilisées
-  dans `src/gnss_thread.cpp`, connecté au port série `/dev/serial0` (ici un WTRTK982)
+  dans `src/gnss_thread.cpp`, connecté au port série `/dev/ttyUSB0` (ici un WTRTK982)
 - un Adafruit Motor HAT (adresse I²C par défaut `0x60`)
 - quatre moteurs à courant continu reliés aux ports 1 à 4 du HAT
 - une carte disposant d’un bus I²C activé et des droits d’accès aux périphériques
@@ -59,7 +59,7 @@ Python 3 est généralement déjà installé. Sinon :
 sudo apt install python3
 ```
 
-Activez l’interface I²C sur le système et vérifiez que l'accès à `/dev/i2c-*` et `/dev/serial0` est autorisé.
+Activez l’interface I²C sur le système et vérifiez que l'accès à `/dev/i2c-*` et `/dev/ttyUSB0` est autorisé.
 Le nom du port série est actuellement défini en dur dans `src/main.cpp`.
 
 ## Installation
@@ -109,6 +109,37 @@ Le navigateur se connecte au serveur WebSocket sur le port `9002` du même hôte
 Le processus doit rester lancé pour que les deux serveurs, la lecture GNSS et le contrôle moteur fonctionnent. 
 Arrêtez-le avec `Ctrl+C`, les threads se terminent proprement et le code libère les moteurs.
 
+## Simulation GNSS en intérieur
+
+Le simulateur Python intégré au dépôt envoie une trame `$GNGGA` valide chaque
+seconde sur un port série en 115200 8N1. La position varie aléatoirement dans
+un rayon configurable autour d'un point central et la qualité alterne entre
+RTK Fix (4) et RTK Float (5). Les données reçues sur ce port sont aussi
+affichées dans le terminal.
+
+Le simulateur doit être connecté au port série du robot par une liaison
+distincte (par exemple un second adaptateur USB-série ou un autre ordinateur),
+avec TX et RX croisés et une masse commune. **Ne lancez pas le simulateur et
+`robot_core` sur le même périphérique série** : le simulateur représente le
+récepteur GNSS distant.
+
+Sur l'ordinateur/adaptateur côté simulateur, lancez :
+
+```sh
+python3 src/gnss_serial_simulator.py --port /dev/ttyUSB0 --lat 48.8566 --lon 2.3522 --radius 5
+```
+
+Adaptez `/dev/ttyUSB0` au nom du port côté simulateur. Côté robot, lancez
+`robot_core` normalement ; son port configuré est `/dev/ttyUSB0`. Les options
+`--lat`, `--lon` et `--radius` permettent de choisir le centre et la zone de
+déplacement. Le simulateur n'a besoin que de Python 3 et de sa bibliothèque
+standard.
+
+La qualité 4/5 active le guidage automatique si une route est programmée et
+les commandes manuelles pilotent toujours les moteurs. Pour un essai d'interface
+en intérieur, coupez l'alimentation des moteurs et n'utilisez pas le pilotage
+manuel.
+
 ## Utilisation de l’interface
 
 - **Carte :** affiche la position reçue et les points relevés pendant la
@@ -131,6 +162,8 @@ En mode manuel, les commandes ont priorité sur le guidage automatique.
 src/
 ├── main.cpp                  # Initialisation série, WebSocket et threads
 ├── gnss_thread.cpp           # Lecture UART, analyse GGA et mises à jour GNSS
+├── gnss_serial_simulator.py  # Simulateur GNSS série pour les essais en intérieur
+├── test_gnss_serial_simulator.py # Tests du simulateur GNSS
 ├── motor_control_thread.cpp  # Guidage automatique et commandes manuelles
 ├── system_stats_thread.cpp   # Statistiques CPU/RAM et messages WebSocket
 ├── web_server_thread.cpp     # Serveur HTTP statique sur le port 8080
@@ -150,7 +183,7 @@ L’interface envoie notamment des actions `add_checkpoint`, `clear_route` et `m
 
 ## Limites connues
 
-- Le port série `/dev/serial0`, le débit, les ports moteurs et le port WebSocket
+- Le port série `/dev/ttyUSB0`, le débit, les ports moteurs et le port WebSocket
   sont actuellement codés en dur ; il n’existe pas encore de fichier de
   configuration.
 - Le code transmet une trame GGA à un socket NTRIP seulement si celui-ci est
