@@ -168,6 +168,10 @@ L’interface envoie notamment des actions `add_checkpoint`, `clear_route` et `m
 
 - **Erreur d’ouverture de l’UART :** vérifiez le câblage, le nom du périphérique
   série et les permissions d’accès.
+- **Aucune trame dans le terminal :** lancez `robot_core` directement depuis
+  `src` pour voir ses diagnostics. `[UART-RX]` indique les autres phrases NMEA,
+  `[UART-GGA]` les trames GGA, et un avertissement périodique signale l’absence
+  d’octets sur le port série.
 - **Erreur libwebsockets lors de la compilation :** vérifiez que
   `libwebsockets-dev` et son fichier `pkg-config` sont installés.
 - **Interface inaccessible :** lancez `robot_core` depuis `src`, vérifiez que
