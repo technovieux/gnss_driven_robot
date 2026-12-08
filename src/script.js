@@ -46,13 +46,35 @@ function renderPlot3d() {
     const now = Date.now();
     if (now - lastPlotTime < 1000) return;   // 1 rafraîchissement par seconde max
     lastPlotTime = now;
-    Plotly.react('plot3d', [{
+    const traces = [{
         type: 'scatter3d',
         mode: 'lines+markers',
+        name: 'Trajectoire',
         x: track3d.x, y: track3d.y, z: track3d.z,
         line:   { width: 5, color: track3d.t, colorscale: 'Viridis' },  // dégradé = sens du temps
         marker: { size: 2, color: track3d.t, colorscale: 'Viridis' }
-    }], {
+    }];
+
+    if (track3d.x.length) {
+        const lastIndex = track3d.x.length - 1;
+        traces.push({
+            type: 'scatter3d',
+            mode: 'markers',
+            name: 'Position actuelle',
+            x: [track3d.x[lastIndex]],
+            y: [track3d.y[lastIndex]],
+            z: [track3d.z[lastIndex]],
+            marker: {
+                size: 7,
+                color: '#e05252',
+                symbol: 'diamond',
+                line: { color: '#ffffff', width: 1.5 }
+            },
+            hovertemplate: 'Position actuelle<br>Est %{x:.2f} m<br>Nord %{y:.2f} m<br>Alt. %{z:.2f} m<extra></extra>'
+        });
+    }
+
+    Plotly.react('plot3d', traces, {
         margin: { l: 0, r: 0, t: 0, b: 0 },
         scene: {
             aspectmode: 'data',                       // échelles réelles en mètres
