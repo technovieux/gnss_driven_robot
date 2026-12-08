@@ -113,7 +113,7 @@ void gnss_io_thread() {     // Configure le recepteur puis lit ses trames serie 
 
     const char *cmd_unlog = "unlog\r\n";            // Prepare la commande qui arrete les journaux existants du recepteur.
     const char *cmd_rover = "mode rover\r\n";       // Prepare la commande qui configure le recepteur en mode rover.
-    const char *cmd_gga = "gpgga com1 1\r\n";       // Prepare l'activation d'une trame GGA sur le port serie.
+    const char *cmd_gga = "gpgga 1\r\n";       // Prepare l'activation d'une trame GGA sur le port serie.
     const char *cmd_sat1 = "rtcm1033 com2\r\n";     // Prepare l'activation du message de correction RTCM 1033.
     const char *cmd_sat2 = "rtcm1006 com2\r\n";     // Prepare l'activation du message de correction RTCM 1006.
     const char *cmd_sat3 = "rtcm1074 com2\r\n";     // Prepare l'activation du message de correction RTCM 1074.
