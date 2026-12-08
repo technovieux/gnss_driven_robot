@@ -176,6 +176,7 @@
         while (csvRows.children.length > 100) csvRows.lastElementChild.remove();
         emptyRows.hidden = true;
         csvCount.textContent = `${points.length} lignes`;
+        updateCsvDownload();
         document.getElementById('pointCount').textContent = String(points.length).padStart(2, '0');
         
         // Vérification du rayon d'atteinte de 1,50 m pour valider le checkpoint
@@ -196,7 +197,8 @@
         return `"${String(value == null ? '' : value).replace(/"/g, '""')}"`;
     }
 
-    downloadButton.addEventListener('click', () => {
+    let csvObjectUrl = null;
+    function updateCsvDownload() {
         const headers = ['id', 'horodatage_utc', 'latitude_deg', 'longitude_deg', 'altitude_m'];
         const rows = points.slice().reverse().map(point => [
             point.id,
@@ -207,19 +209,21 @@
         ].map(escapeCsvField).join(';'));
         const content = '\uFEFF' + [headers.map(escapeCsvField).join(';'), ...rows].join('\r\n');
         const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `coordonnees_gnss_${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
-        document.body.appendChild(link);
-        link.click();
+        const previousUrl = csvObjectUrl;
+        csvObjectUrl = URL.createObjectURL(blob);
+        downloadButton.href = csvObjectUrl;
+        downloadButton.download = `coordonnees_gnss_${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
+        if (previousUrl) window.setTimeout(() => URL.revokeObjectURL(previousUrl), 1000);
+    }
+
+    updateCsvDownload();
+    downloadButton.addEventListener('click', () => {
         csvExportStatus.textContent = points.length
             ? `Téléchargement lancé (${points.length} point${points.length > 1 ? 's' : ''})`
             : 'CSV vide : aucune position reçue';
-        window.setTimeout(() => {
-            link.remove();
-            URL.revokeObjectURL(url);
-        }, 1000);
+    });
+    window.addEventListener('beforeunload', () => {
+        if (csvObjectUrl) URL.revokeObjectURL(csvObjectUrl);
     });
 
     function setConnectionStatus(message) {
