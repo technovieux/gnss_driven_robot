@@ -199,7 +199,7 @@ void gnss_io_thread() {     // Configure le recepteur puis lit ses trames serie 
             else if (c == '\n' || c == '\r') {         // Traite le tampon avec une fin de ligne LF ou CR.
                 line_buffer[idx] = '\0';                // Termine la ligne accumulee comme une chaine C.
 
-                if (idx > 10) {                         // Ignore les lignes trop courtes pour constituer une trame utile.
+                if (idx > 0) {                         // Ignore les lignes trop courtes pour constituer une trame utile.
                     if (line_buffer[0] == '$') {        // Affiche les phrases NMEA pour confirmer le flux de donnees GNSS.
                         if (strstr(line_buffer, "$GNGGA") || strstr(line_buffer, "$GPGGA")) {
                             std::cerr << "[UART-GGA] " << line_buffer << std::endl;
