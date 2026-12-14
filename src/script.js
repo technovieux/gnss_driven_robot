@@ -467,9 +467,13 @@ function renderPlot3d(force = false) {
     }
 
     function setGnssStatus(online, message) {
-        document.getElementById('gnssStatusText').textContent = message;
-        document.getElementById('gnssStatus').classList.toggle('offline', !online);
-        document.getElementById('gnssDot').style.background = online ? '#388c57' : '#d2913b';
+        const statusText = document.getElementById('gnssStatusText');
+        const status = document.getElementById('gnssStatus');
+        const dot = document.getElementById('gnssDot');
+        if (statusText) statusText.textContent = message;
+        if (status) status.classList.toggle('offline', !online);
+        if (dot) dot.style.background = online ? '#388c57' : '#d2913b';
+        document.getElementById('plot3dStatus').textContent = message;
     }
 
     function handleGnssMessage(message) {
@@ -511,9 +515,18 @@ function renderPlot3d(force = false) {
     }
 
     function connectGnssWebSocket() {
+        const plot3dStatus = document.getElementById('plot3dStatus');
+        if (window.location.protocol === 'file:') {
+            plot3dStatus.textContent = 'Ouvre http://IP_DU_ROBOT:8080 pour recevoir les positions GNSS du robot.';
+            return;
+        }
+
         const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         const url = `${scheme}//${window.location.hostname || 'localhost'}:9002`;
         gnssSocket = new WebSocket(url, 'robot-protocol');
+        gnssSocket.onopen = () => {
+            if (!ref3d) plot3dStatus.textContent = 'WebSocket connecté · attente d’un fix GNSS RTK (mode 4/5).';
+        };
         gnssSocket.onmessage = event => {
             try {
                 handleGnssMessage(JSON.parse(event.data));
@@ -521,7 +534,10 @@ function renderPlot3d(force = false) {
                 console.error('Erreur lors du traitement d’un message WebSocket :', error);
             }
         };
-        gnssSocket.onclose = () => setTimeout(connectGnssWebSocket, 2000);
+        gnssSocket.onclose = () => {
+            plot3dStatus.textContent = 'WebSocket déconnecté · vérifie robot_core et le port 9002.';
+            setTimeout(connectGnssWebSocket, 2000);
+        };
     }
 
     document.getElementById('manualMode').addEventListener('change', event => {
