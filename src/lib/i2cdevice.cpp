@@ -24,6 +24,8 @@
  *  SOFTWARE.
  */
 
+// Estimations indicatives pour Raspberry Pi (-O2): calcul CPU simple ~<1 us; E/S, allocations et appels externes variables; sleep/usleep donnent une attente minimale.
+
 #include "i2cdevice.h"
 #include "util.h"
 
@@ -38,12 +40,12 @@ int getDefaultBusNumber()
 {
     // Revision 1 uses bus 0
     // Revision 2 or greater uses bus 1
-    return util::getRaspberryPiRevisionNumber() > 1 ? 1 : 0;
+    return util::getRaspberryPiRevisionNumber() > 1 ? 1 : 0; // Temps estime: CPU: ~<1 us (estimation)
 }
 
 std::string getFilenameForBus (int busNumber)
 {
-    return "/dev/i2c-" + std::to_string (busNumber);
+    return "/dev/i2c-" + std::to_string (busNumber); // Temps estime: duree variable (allocation ou taille des donnees)
 }
 
 I2CDevice::I2CDevice (int i2cAddress)
@@ -51,24 +53,24 @@ I2CDevice::I2CDevice (int i2cAddress)
     , address (i2cAddress)
     , handle (-1)
 {
-    openHandle();
+    openHandle(); // Temps estime: CPU: ~<1 us (estimation)
 }
 I2CDevice::~I2CDevice()
 {
-    closeHandle();
+    closeHandle(); // Temps estime: CPU: ~<1 us (estimation)
 }
 
 bool I2CDevice::isValid()
 {
-    return handle != -1;
+    return handle != -1; // Temps estime: CPU: ~<1 us (estimation)
 }
 
 void I2CDevice::write8 (int deviceRegister, int data)
 {
     if (isValid())
     {
-        selectDevice();
-        writeByteData (deviceRegister, data);
+        selectDevice(); // Temps estime: CPU: ~<1 us (estimation)
+        writeByteData (deviceRegister, data); // Temps estime: CPU: ~<1 us (estimation)
     }
 }
 
@@ -76,23 +78,23 @@ int I2CDevice::read8 (int deviceRegister)
 {
     if (isValid())
     {
-        selectDevice();
-        return readByteData (deviceRegister);
+        selectDevice(); // Temps estime: CPU: ~<1 us (estimation)
+        return readByteData (deviceRegister); // Temps estime: CPU: ~<1 us (estimation)
     }
-    return -1;
+    return -1; // Temps estime: CPU: ~<1 us (estimation)
 }
 
 void I2CDevice::openHandle()
 {
-    closeHandle();
+    closeHandle(); // Temps estime: CPU: ~<1 us (estimation)
 
-    std::string filename (getFilenameForBus (busNumber));
+    std::string filename (getFilenameForBus (busNumber)); // Temps estime: duree variable (allocation ou taille des donnees)
 
-    handle = open (filename.c_str(), O_RDWR);
+    handle = open (filename.c_str(), O_RDWR); // Temps estime: E/S ou appel systeme: duree variable (us a ms, voire attente)
 
     if (!isValid())
     {
-        log::strerror ("Couldn't open device");
+        log::strerror ("Couldn't open device"); // Temps estime: E/S ou appel systeme: duree variable (us a ms, voire attente)
     }
 }
 
@@ -102,7 +104,7 @@ void I2CDevice::closeHandle()
     {
         if (close (handle) < 0)
         {
-            log::strerror ("Couldn't close device");
+            log::strerror ("Couldn't close device"); // Temps estime: E/S ou appel systeme: duree variable (us a ms, voire attente)
         }
     }
 }
@@ -111,7 +113,7 @@ void I2CDevice::selectDevice()
 {
     if (ioctl (handle, I2C_SLAVE, address & 0x7F) < 0)
     {
-        log::strerror ("Failed to select device");
+        log::strerror ("Failed to select device"); // Temps estime: E/S ou appel systeme: duree variable (us a ms, voire attente)
     }
 }
 
@@ -125,19 +127,19 @@ void I2CDevice::writeByteData (int deviceRegister, int data)
 
     if (write (handle, buffer, 2) != 2)
     {
-        log::strerror ("Failed to write to device");
+        log::strerror ("Failed to write to device"); // Temps estime: E/S ou appel systeme: duree variable (us a ms, voire attente)
     }
 }
 
 int I2CDevice::readByteData (int deviceRegister)
 {
-    char buffer { 0 };
+    char buffer { 0 }; // Temps estime: CPU: ~<1 us (estimation)
 
     if (read (handle, &buffer, 1) != 1)
     {
-        log::strerror ("Failed to read from device");
-        return -1;
+        log::strerror ("Failed to read from device"); // Temps estime: E/S ou appel systeme: duree variable (us a ms, voire attente)
+        return -1; // Temps estime: CPU: ~<1 us (estimation)
     }
 
-    return static_cast<int>(buffer);
+    return static_cast<int>(buffer); // Temps estime: CPU: ~<1 us (estimation)
 }

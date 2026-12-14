@@ -24,6 +24,8 @@
  *  SOFTWARE.
  */
 
+// Estimations indicatives pour Raspberry Pi (-O2): calcul CPU simple ~<1 us; E/S, allocations et appels externes variables; sleep/usleep donnent une attente minimale.
+
 #include "adafruitdcmotor.h"
 #include "util.h"
 
@@ -36,28 +38,28 @@ AdafruitDCMotor::AdafruitDCMotor (PWM& pwm, int index)
     switch (index)
     {
         case 0:
-            pwmPin = 8;
-            in2Pin = 9;
-            in1Pin = 10;
-            break;
+            pwmPin = 8; // Temps estime: CPU: ~<1 us (estimation)
+            in2Pin = 9; // Temps estime: CPU: ~<1 us (estimation)
+            in1Pin = 10; // Temps estime: CPU: ~<1 us (estimation)
+            break; // Temps estime: CPU: ~<1 us (estimation)
         case 1:
-            pwmPin = 13;
-            in2Pin = 12;
-            in1Pin = 11;
-            break;
+            pwmPin = 13; // Temps estime: CPU: ~<1 us (estimation)
+            in2Pin = 12; // Temps estime: CPU: ~<1 us (estimation)
+            in1Pin = 11; // Temps estime: CPU: ~<1 us (estimation)
+            break; // Temps estime: CPU: ~<1 us (estimation)
         case 2:
-            pwmPin = 2;
-            in2Pin = 3;
-            in1Pin = 4;
-            break;
+            pwmPin = 2; // Temps estime: CPU: ~<1 us (estimation)
+            in2Pin = 3; // Temps estime: CPU: ~<1 us (estimation)
+            in1Pin = 4; // Temps estime: CPU: ~<1 us (estimation)
+            break; // Temps estime: CPU: ~<1 us (estimation)
         case 3:
-            pwmPin = 7;
-            in2Pin = 6;
-            in1Pin = 5;
-            break;
+            pwmPin = 7; // Temps estime: CPU: ~<1 us (estimation)
+            in2Pin = 6; // Temps estime: CPU: ~<1 us (estimation)
+            in1Pin = 5; // Temps estime: CPU: ~<1 us (estimation)
+            break; // Temps estime: CPU: ~<1 us (estimation)
         default:
-            log::error ("Motor index out-of-range. Must be between 0 and 3 inclusive.");
-            break;
+            log::error ("Motor index out-of-range. Must be between 0 and 3 inclusive."); // Temps estime: E/S ou appel systeme: duree variable (us a ms, voire attente)
+            break; // Temps estime: CPU: ~<1 us (estimation)
     }
 }
 
@@ -66,39 +68,39 @@ void AdafruitDCMotor::run (Command command)
     switch (command)
     {
         case kForward:
-            setPin (in1Pin, true);
-            setPin (in2Pin, false);
-            break;
+            setPin (in1Pin, true); // Temps estime: CPU: ~<1 us (estimation)
+            setPin (in2Pin, false); // Temps estime: CPU: ~<1 us (estimation)
+            break; // Temps estime: CPU: ~<1 us (estimation)
         case kBackward:
-            setPin (in1Pin, false);
-            setPin (in2Pin, true);
-            break;
+            setPin (in1Pin, false); // Temps estime: CPU: ~<1 us (estimation)
+            setPin (in2Pin, true); // Temps estime: CPU: ~<1 us (estimation)
+            break; // Temps estime: CPU: ~<1 us (estimation)
         case kBrake:
-            setPin (in1Pin, true);
-            setPin (in2Pin, true);
-            break;
+            setPin (in1Pin, true); // Temps estime: CPU: ~<1 us (estimation)
+            setPin (in2Pin, true); // Temps estime: CPU: ~<1 us (estimation)
+            break; // Temps estime: CPU: ~<1 us (estimation)
         case kRelease:
-            setPin (in1Pin, false);
-            setPin (in2Pin, false);
-            break;
+            setPin (in1Pin, false); // Temps estime: CPU: ~<1 us (estimation)
+            setPin (in2Pin, false); // Temps estime: CPU: ~<1 us (estimation)
+            break; // Temps estime: CPU: ~<1 us (estimation)
         default:
-            break;
+            break; // Temps estime: CPU: ~<1 us (estimation)
     }
 }
 
 void AdafruitDCMotor::setSpeed (int speed)
 {
-    speed = std::max (0, std::min (speed, 255));
-    controller.setChannel (pwmPin, 0, speed * 16);
+    speed = std::max (0, std::min (speed, 255)); // Temps estime: CPU: ~<1 us (estimation)
+    controller.setChannel (pwmPin, 0, speed * 16); // Temps estime: E/S materielle: duree variable (souvent us a ms)
 }
 
 void AdafruitDCMotor::setPin (int pin, bool enabled)
 {
     if (pin < 0 || pin > 15)
     {
-        log::error ("Failed to set PWM pin " + std::to_string (pin) + ". Must be between 0 and 15 inclusive.");
-        return;
+        log::error ("Failed to set PWM pin " + std::to_string (pin) + ". Must be between 0 and 15 inclusive."); // Temps estime: E/S ou appel systeme: duree variable (us a ms, voire attente)
+        return; // Temps estime: CPU: ~<1 us (estimation)
     }
 
-    controller.setChannel (pin, enabled ? 4096 : 0, enabled ? 0 : 4096);
+    controller.setChannel (pin, enabled ? 4096 : 0, enabled ? 0 : 4096); // Temps estime: E/S materielle: duree variable (souvent us a ms)
 }

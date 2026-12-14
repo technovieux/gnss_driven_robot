@@ -24,6 +24,8 @@
  *  SOFTWARE.
  */
 
+// Estimations indicatives pour Raspberry Pi (-O2): calcul CPU simple ~<1 us; E/S, allocations et appels externes variables; sleep/usleep donnent une attente minimale.
+
 #include "adafruitmotorhat.h"
 
 AdafruitMotorHAT::AdafruitMotorHAT (int address, int freq)
@@ -33,17 +35,17 @@ AdafruitMotorHAT::AdafruitMotorHAT (int address, int freq)
     // add the dc motors
     for (int i = 0; i < 4; ++i)
     {
-        dcMotors.push_back (std::make_shared<AdafruitDCMotor> (controller, i));
+        dcMotors.push_back (std::make_shared<AdafruitDCMotor> (controller, i)); // Temps estime: duree variable (allocation ou taille des donnees)
     }
 
     // set the frequency
-    controller.setFrequency (frequency);
+    controller.setFrequency (frequency); // Temps estime: E/S materielle: duree variable (souvent us a ms)
 }
 
 std::shared_ptr<AdafruitDCMotor> AdafruitMotorHAT::getMotor (unsigned int number)
 {
     if (number > 0 && number <= dcMotors.size())
-        return std::shared_ptr<AdafruitDCMotor> (dcMotors[number - 1]);
+        return std::shared_ptr<AdafruitDCMotor> (dcMotors[number - 1]); // Temps estime: CPU: ~<1 us (estimation)
     else
-        return std::shared_ptr<AdafruitDCMotor>();
+        return std::shared_ptr<AdafruitDCMotor>(); // Temps estime: CPU: ~<1 us (estimation)
 }
