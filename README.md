@@ -18,6 +18,9 @@ la position et programmer des points de passage.
 - Mise à jour de la position utilisée et affichée uniquement pour les modes
   de qualité GNSS 4 (RTK Fix) et 5 (RTK Float).
 - Affichage de la position et de la trajectoire sur une carte Leaflet.
+- Affichage interactif de la trajectoire GNSS en 3D (rotation, panoramique et
+  zoom), avec un maillage autour du parcours et une unité réglable sur chaque
+  axe (de mm à km).
 - Programmation de checkpoints par clic sur la carte et guidage séquentiel
   vers ces points. (Un point est considéré atteint dans un rayon d’environ
   1,5 m).
@@ -113,6 +116,10 @@ Arrêtez-le avec `Ctrl+C`, les threads se terminent proprement et le code libèr
 
 - **Carte :** affiche la position reçue et les points relevés pendant la
   session.
+- **Trajectoire 3D :** faites glisser la souris pour orbiter autour du repère,
+  utilisez la molette pour zoomer et les commandes Plotly pour déplacer ou
+  réinitialiser la vue. La caméra reste orientée pendant les mises à jour GNSS ;
+  les sélecteurs **Est**, **Nord** et **Altitude** changent l’unité de chaque axe.
 - **PROG :** active le mode programmation ; cliquez sur la carte pour ajouter
   des checkpoints. **Importer CSV** charge une route avec des colonnes
   `latitude` et `longitude` (ou `lat` et `lon`), séparées par une virgule ou

@@ -16,7 +16,44 @@
             
             <!--  CARTE 3D          -->
             <article class="panel">
-                <div class="panel-head"><div><h2 class="panel-title">Trajectoire 3D</h2><div class="panel-subtitle">Est · Nord · Altitude (m)</div><div class="panel-subtitle" id="plot3dStatus">Connexion au robot en cours…</div><div class="panel-subtitle" id="plot3dOrigin">Origine GNSS : en attente du premier point</div></div></div>
+                <div class="panel-head">
+                    <div class="plot3d-info"><h2 class="panel-title">Trajectoire 3D</h2><div class="panel-subtitle">Est · Nord · Altitude</div><div class="panel-subtitle" id="plot3dStatus">Connexion au robot en cours…</div><div class="panel-subtitle" id="plot3dOrigin">Origine GNSS : en attente du premier point</div></div>
+                    <div class="plot3d-scales" role="group" aria-label="Unités des axes 3D">
+                        <label class="plot3d-scale-control" for="eastScale">Est
+                            <select id="eastScale">
+                                <option value="mm">mm</option>
+                                <option value="cm">cm</option>
+                                <option value="dm">dm</option>
+                                <option value="m" selected>m</option>
+                                <option value="dam">dam</option>
+                                <option value="hm">hm</option>
+                                <option value="km">km</option>
+                            </select>
+                        </label>
+                        <label class="plot3d-scale-control" for="northScale">Nord
+                            <select id="northScale">
+                                <option value="mm">mm</option>
+                                <option value="cm">cm</option>
+                                <option value="dm">dm</option>
+                                <option value="m" selected>m</option>
+                                <option value="dam">dam</option>
+                                <option value="hm">hm</option>
+                                <option value="km">km</option>
+                            </select>
+                        </label>
+                        <label class="plot3d-scale-control" for="altitudeScale">Altitude
+                            <select id="altitudeScale">
+                                <option value="mm">mm</option>
+                                <option value="cm">cm</option>
+                                <option value="dm">dm</option>
+                                <option value="m" selected>m</option>
+                                <option value="dam">dam</option>
+                                <option value="hm">hm</option>
+                                <option value="km">km</option>
+                            </select>
+                        </label>
+                    </div>
+                </div>
                 <div id="plot3d" style="width:100%;height:300px"></div>
             </article>
             <!--   CARTE 3D!        -->

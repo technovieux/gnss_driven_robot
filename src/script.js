@@ -31,6 +31,13 @@
 const track3d = { x: [], y: [], z: [], t: [], latitude: [], longitude: [], altitude: [] };
 let ref3d = null;               // premier point = origine locale
 let lastPlotTime = 0;
+const axisUnits = { east: 'm', north: 'm', altitude: 'm' };
+const axisUnitFactors = { mm: 1000, cm: 100, dm: 10, m: 1, dam: 0.1, hm: 0.01, km: 0.001 };
+const plot3dCamera = {
+    eye: { x: 1.6, y: 1.6, z: 1.2 },
+    center: { x: 0, y: 0, z: 0 },
+    up: { x: 0, y: 0, z: 1 }
+};
 
 function pushPoint3d(lat, lon, alt) {
     if (!Number.isFinite(alt)) return;
@@ -81,6 +88,88 @@ function getTrackSplinePoints(track, samplesPerSegment = 12) {
     return curve;
 }
 
+function createMeshFromPoints(points, radius = 0.05, radialSegments = 8) {
+    const mesh = { x: [], y: [], z: [], i: [], j: [], k: [], intensity: [] };
+    if (!Array.isArray(points) || !Number.isFinite(radius) || radius <= 0) return mesh;
+
+    const centerline = points.filter(point =>
+        point && Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(point.z)
+    ).filter((point, index, validPoints) => {
+        if (index === 0) return true;
+        const previous = validPoints[index - 1];
+        return Math.hypot(point.x - previous.x, point.y - previous.y, point.z - previous.z) > 1e-6;
+    });
+    const sideCount = Number.isFinite(radialSegments) ? Math.max(3, Math.floor(radialSegments)) : 8;
+    if (centerline.length < 2) return mesh;
+
+    const cross = (a, b) => [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]
+    ];
+    const normalize = vector => {
+        const length = Math.hypot(...vector);
+        return vector.map(component => component / length);
+    };
+
+    centerline.forEach((point, pointIndex) => {
+        const previous = centerline[Math.max(0, pointIndex - 1)];
+        const next = centerline[Math.min(centerline.length - 1, pointIndex + 1)];
+        let tangentVector = [next.x - previous.x, next.y - previous.y, next.z - previous.z];
+        if (Math.hypot(...tangentVector) <= 1e-6) {
+            tangentVector = [next.x - point.x, next.y - point.y, next.z - point.z];
+        }
+        const tangent = normalize(tangentVector);
+        const reference = Math.abs(tangent[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0];
+        const normal = normalize(cross(tangent, reference));
+        const binormal = cross(tangent, normal);
+
+        for (let side = 0; side < sideCount; side++) {
+            const angle = 2 * Math.PI * side / sideCount;
+            const offset = normal.map((component, axis) =>
+                radius * (component * Math.cos(angle) + binormal[axis] * Math.sin(angle))
+            );
+            mesh.x.push(point.x + offset[0]);
+            mesh.y.push(point.y + offset[1]);
+            mesh.z.push(point.z + offset[2]);
+            mesh.intensity.push(pointIndex / (centerline.length - 1));
+        }
+    });
+
+    for (let ring = 0; ring < centerline.length - 1; ring++) {
+        for (let side = 0; side < sideCount; side++) {
+            const current = ring * sideCount + side;
+            const nextSide = ring * sideCount + (side + 1) % sideCount;
+            const nextRing = current + sideCount;
+            const nextRingSide = nextSide + sideCount;
+            mesh.i.push(current, current);
+            mesh.j.push(nextSide, nextRingSide);
+            mesh.k.push(nextRingSide, nextRing);
+        }
+    }
+
+    return mesh;
+}
+
+function getAxisTicks(range, unit) {
+    const factor = axisUnitFactors[unit];
+    const displayRange = range.map(value => value * factor);
+    const rawStep = (displayRange[1] - displayRange[0]) / 6;
+    const magnitude = 10 ** Math.floor(Math.log10(rawStep));
+    const normalizedStep = rawStep / magnitude;
+    const step = (normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 5 ? 5 : 10) * magnitude;
+    const decimals = step >= 1 ? 0 : Math.min(6, Math.ceil(-Math.log10(step)));
+    const values = [];
+    const labels = [];
+
+    for (let value = Math.ceil(displayRange[0] / step) * step; value <= displayRange[1]; value += step) {
+        values.push(value / factor);
+        labels.push(value.toFixed(decimals));
+    }
+
+    return { values, labels };
+}
+
 function renderPlot3d(force = false) {
     const now = Date.now();
     if (!force && now - lastPlotTime < 1000) return;   // 1 rafraîchissement par seconde max
@@ -100,6 +189,20 @@ function renderPlot3d(force = false) {
         );
         return [Math.min(minimum, -axisLength * 0.1), Math.max(maximum, axisLength) * 1.1];
     };
+    const eastRange = axisRange(spline.x);
+    const northRange = axisRange(spline.y);
+    const altitudeRange = axisRange(spline.z);
+    const eastFactor = axisUnitFactors[axisUnits.east];
+    const northFactor = axisUnitFactors[axisUnits.north];
+    const altitudeFactor = axisUnitFactors[axisUnits.altitude];
+    const eastTicks = getAxisTicks(eastRange, axisUnits.east);
+    const northTicks = getAxisTicks(northRange, axisUnits.north);
+    const altitudeTicks = getAxisTicks(altitudeRange, axisUnits.altitude);
+    const mesh = createMeshFromPoints(track3d.x.map((x, index) => ({
+        x,
+        y: track3d.y[index],
+        z: track3d.z[index]
+    })));
     const traces = [{
         type: 'scatter3d',
         mode: 'lines',
@@ -112,15 +215,34 @@ function renderPlot3d(force = false) {
         mode: 'markers',
         name: 'Points du robot',
         x: track3d.x, y: track3d.y, z: track3d.z,
-        customdata: track3d.latitude.map((lat, index) => [lat, track3d.longitude[index], track3d.altitude[index]]),
+        customdata: track3d.latitude.map((lat, index) => [
+            lat, track3d.longitude[index], track3d.altitude[index],
+            track3d.x[index] * eastFactor, track3d.y[index] * northFactor,
+            track3d.z[index] * altitudeFactor
+        ]),
         marker: { size: 6, color: '#111111', line: { color: '#ffffff', width: 1 } },
-        hovertemplate: 'Point %{pointNumber}<br>Est %{x:.2f} m<br>Nord %{y:.2f} m<br>Alt. relative %{z:.2f} m<br>Latitude %{customdata[0]:.7f}°<br>Longitude %{customdata[1]:.7f}°<br>Altitude %{customdata[2]:.2f} m<extra></extra>'
+        hovertemplate: `Point %{pointNumber}<br>Est %{customdata[3]:.2f} ${axisUnits.east}<br>Nord %{customdata[4]:.2f} ${axisUnits.north}<br>Alt. relative %{customdata[5]:.2f} ${axisUnits.altitude}<br>Latitude %{customdata[0]:.7f}°<br>Longitude %{customdata[1]:.7f}°<br>Altitude %{customdata[2]:.2f} m<extra></extra>`
     }];
 
+    if (mesh.i.length) {
+        traces.unshift({
+            type: 'mesh3d',
+            name: 'Maillage de la trajectoire',
+            x: mesh.x, y: mesh.y, z: mesh.z,
+            i: mesh.i, j: mesh.j, k: mesh.k,
+            intensity: mesh.intensity,
+            intensitymode: 'vertex',
+            colorscale: 'Viridis',
+            showscale: false,
+            opacity: 0.35,
+            hoverinfo: 'skip'
+        });
+    }
+
     [
-        { name: 'Est (X)', color: '#e05252', u: axisLength, v: 0, w: 0 },
-        { name: 'Nord (Y)', color: '#398c57', u: 0, v: axisLength, w: 0 },
-        { name: 'Altitude (Z)', color: '#477fce', u: 0, v: 0, w: axisLength }
+        { name: `Est (X, ${axisUnits.east})`, color: '#e05252', u: axisLength, v: 0, w: 0 },
+        { name: `Nord (Y, ${axisUnits.north})`, color: '#398c57', u: 0, v: axisLength, w: 0 },
+        { name: `Altitude (Z, ${axisUnits.altitude})`, color: '#477fce', u: 0, v: 0, w: axisLength }
     ].forEach(axis => traces.push({
         type: 'cone',
         name: axis.name,
@@ -147,14 +269,18 @@ function renderPlot3d(force = false) {
             x: [track3d.x[lastIndex]],
             y: [track3d.y[lastIndex]],
             z: [track3d.z[lastIndex]],
-            customdata: [[track3d.latitude[lastIndex], track3d.longitude[lastIndex], track3d.altitude[lastIndex]]],
+            customdata: [[
+                track3d.latitude[lastIndex], track3d.longitude[lastIndex],
+                track3d.altitude[lastIndex], track3d.x[lastIndex] * eastFactor,
+                track3d.y[lastIndex] * northFactor, track3d.z[lastIndex] * altitudeFactor
+            ]],
             marker: {
                 size: 7,
                 color: '#e05252',
                 symbol: 'diamond',
                 line: { color: '#ffffff', width: 1.5 }
             },
-            hovertemplate: 'Position actuelle du robot<br>Latitude %{customdata[0]:.7f}°<br>Longitude %{customdata[1]:.7f}°<br>Altitude %{customdata[2]:.2f} m<extra></extra>'
+            hovertemplate: `Position actuelle du robot<br>Est %{customdata[3]:.2f} ${axisUnits.east}<br>Nord %{customdata[4]:.2f} ${axisUnits.north}<br>Altitude relative %{customdata[5]:.2f} ${axisUnits.altitude}<br>Latitude %{customdata[0]:.7f}°<br>Longitude %{customdata[1]:.7f}°<br>Altitude GNSS %{customdata[2]:.2f} m<extra></extra>`
         });
     }
 
@@ -163,17 +289,43 @@ function renderPlot3d(force = false) {
         return;
     }
 
-    Plotly.react('plot3d', traces, {
+    const plotElement = document.getElementById('plot3d');
+    const currentCamera = plotElement._fullLayout &&
+        plotElement._fullLayout.scene &&
+        plotElement._fullLayout.scene.camera;
+    const camera = currentCamera ? JSON.parse(JSON.stringify(currentCamera)) : plot3dCamera;
+
+    Plotly.react(plotElement, traces, {
         margin: { l: 0, r: 0, t: 0, b: 0 },
         showlegend: false,
         scene: {
             uirevision: 'robot-track',
+            camera,
+            dragmode: 'orbit',
             aspectmode: 'data',                       // échelles réelles en mètres
-            xaxis: { title: 'Est (m)', range: axisRange(spline.x) },
-            yaxis: { title: 'Nord (m)', range: axisRange(spline.y) },
-            zaxis: { title: 'Alt. (m)', range: axisRange(spline.z) }
+            xaxis: {
+                title: `Est (${axisUnits.east})`,
+                range: eastRange,
+                tickmode: 'array',
+                tickvals: eastTicks.values,
+                ticktext: eastTicks.labels
+            },
+            yaxis: {
+                title: `Nord (${axisUnits.north})`,
+                range: northRange,
+                tickmode: 'array',
+                tickvals: northTicks.values,
+                ticktext: northTicks.labels
+            },
+            zaxis: {
+                title: `Altitude (${axisUnits.altitude})`,
+                range: altitudeRange,
+                tickmode: 'array',
+                tickvals: altitudeTicks.values,
+                ticktext: altitudeTicks.labels
+            }
         }
-    }, { responsive: true, displaylogo: false })
+    }, { responsive: true, displaylogo: false, displayModeBar: true, scrollZoom: true })
         .catch(error => console.error('Erreur lors du rendu du graphique 3D :', error));
 }
 
@@ -553,6 +705,16 @@ function renderPlot3d(force = false) {
     });
 
     document.getElementById('centerMap').addEventListener('click', () => leafletMap.setView([position.lat, position.lon], 17));
+    [
+        ['eastScale', 'east'],
+        ['northScale', 'north'],
+        ['altitudeScale', 'altitude']
+    ].forEach(([elementId, axis]) => {
+        document.getElementById(elementId).addEventListener('change', event => {
+            axisUnits[axis] = event.target.value;
+            renderPlot3d(true);
+        });
+    });
     renderPlot3d(true);
     connectGnssWebSocket();
 })();
